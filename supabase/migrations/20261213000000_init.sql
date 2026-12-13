@@ -43,7 +43,7 @@ create table vehicles (
 
 -- Fahrzeug darf arbeiten: freigegeben und Lizenz nicht abgelaufen.
 create function vehicle_can_work(v vehicles) returns boolean
-language sql stable as $$
+language sql stable set search_path = public as $$
   select v.review = 'approved' and v.license_expires >= current_date
 $$;
 
@@ -123,7 +123,7 @@ create table ratings (
   created_at timestamptz not null default now()
 );
 
-create view driver_ratings as
+create view driver_ratings with (security_invoker = true) as
   select driver_id, avg(stars)::numeric(3,2) as average, count(*) as count
   from ratings group by driver_id;
 

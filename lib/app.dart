@@ -1,9 +1,15 @@
 import 'package:material_ui/material_ui.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 import 'app_scope.dart';
 import 'backend/backend.dart';
 import 'backend/memory_backend.dart';
+import 'models/app_user.dart';
+import 'screens/admin/admin_home_screen.dart';
+import 'screens/customer/customer_home_screen.dart';
+import 'screens/driver/driver_home_screen.dart';
 import 'screens/welcome_screen.dart';
+import 'services/update_checker.dart';
 import 'theme/app_theme.dart';
 
 /// Die App ist nur auf Arabisch. Durch `locale: ar` dreht Flutter
@@ -20,6 +26,44 @@ class SiyahaApp extends StatefulWidget {
 
 class _SiyahaAppState extends State<SiyahaApp> {
   late final Backend _backend = widget.backend ?? MemoryBackend();
+  final _navigator = GlobalKey<NavigatorState>();
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) => _checkForUpdate());
+  }
+
+  /// Hinweis auf eine neuere Testversion (nur Android-Testbauten).
+  Future<void> _checkForUpdate() async {
+    if (!await UpdateChecker().isUpdateAvailable()) return;
+    final context = _navigator.currentContext;
+    if (context == null || !context.mounted) return;
+    await showDialog<void>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('تحديث جديد'),
+        content: const Text('نسخة أحدث من التطبيق متاحة للتحميل.'),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(context).pop(),
+            child: const Text('لاحقاً'),
+          ),
+          FilledButton(
+            style: FilledButton.styleFrom(minimumSize: const Size(120, 48)),
+            onPressed: () {
+              Navigator.of(context).pop();
+              launchUrl(
+                Uri.parse(UpdateChecker.downloadUrl),
+                mode: LaunchMode.externalApplication,
+              );
+            },
+            child: const Text('تحميل'),
+          ),
+        ],
+      ),
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -28,13 +72,19 @@ class _SiyahaAppState extends State<SiyahaApp> {
 
   Widget _app() {
     return MaterialApp(
+      navigatorKey: _navigator,
       title: 'سياحة',
       debugShowCheckedModeBanner: false,
       theme: buildAppTheme(),
       locale: const Locale('ar', 'EG'),
       supportedLocales: const [Locale('ar', 'EG')],
       localizationsDelegates: GlobalMaterialLocalizations.delegates,
-      home: const WelcomeScreen(),
+      home: switch (_backend.currentUser?.role) {
+        UserRole.customer => const CustomerHomeScreen(),
+        UserRole.driver => const DriverHomeScreen(),
+        UserRole.admin => const AdminHomeScreen(),
+        null => const WelcomeScreen(),
+      },
     );
   }
 }

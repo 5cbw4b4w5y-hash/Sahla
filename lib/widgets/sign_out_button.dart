@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../app_scope.dart';
+import '../screens/welcome_screen.dart';
 
 class SignOutButton extends StatelessWidget {
   const SignOutButton({super.key});
@@ -13,7 +14,10 @@ class SignOutButton extends StatelessWidget {
       onPressed: () async {
         await AppScope.of(context).signOut();
         if (context.mounted) {
-          Navigator.of(context).popUntil((route) => route.isFirst);
+          Navigator.of(context).pushAndRemoveUntil(
+            MaterialPageRoute<void>(builder: (_) => const WelcomeScreen()),
+            (route) => false,
+          );
         }
       },
     );

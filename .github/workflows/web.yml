@@ -34,7 +34,7 @@ jobs:
         run: flutter pub get
 
       - name: Web-Version bauen
-        run: flutter build web --release --base-href /Sahla/
+        run: flutter build web --release --base-href /Sahla/ --dart-define=SUPABASE_URL=https://cxbkxskzzoqqeaqhfkpl.supabase.co --dart-define=SUPABASE_KEY=sb_publishable_QPotPyzg2sVGbf56MYXSAA_yaKh0f_Y
 
       - uses: actions/configure-pages@v6
 

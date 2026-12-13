@@ -53,7 +53,7 @@ jobs:
         run: flutter test
 
       - name: APK bauen
-        run: flutter build apk --release --build-number=${{ github.run_number }} --dart-define=BUILD_NUMBER=${{ github.run_number }}
+        run: flutter build apk --release --build-number=${{ github.run_number }} --dart-define=BUILD_NUMBER=${{ github.run_number }} --dart-define=SUPABASE_URL=https://cxbkxskzzoqqeaqhfkpl.supabase.co --dart-define=SUPABASE_KEY=sb_publishable_QPotPyzg2sVGbf56MYXSAA_yaKh0f_Y
 
       - name: APK zum Herunterladen bereitstellen
         uses: actions/upload-artifact@v7
@@ -70,7 +70,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           cp build/app/outputs/flutter-apk/app-release.apk siyaha.apk
-          flutter build apk --release --split-per-abi --target-platform android-arm64 --build-number=${{ github.run_number }} --dart-define=BUILD_NUMBER=${{ github.run_number }}
+          flutter build apk --release --split-per-abi --target-platform android-arm64 --build-number=${{ github.run_number }} --dart-define=BUILD_NUMBER=${{ github.run_number }} --dart-define=SUPABASE_URL=https://cxbkxskzzoqqeaqhfkpl.supabase.co --dart-define=SUPABASE_KEY=sb_publishable_QPotPyzg2sVGbf56MYXSAA_yaKh0f_Y
           cp build/app/outputs/flutter-apk/app-arm64-v8a-release.apk siyaha-klein.apk
           echo '{"build": ${{ github.run_number }}}' > version.json
           gh release delete testversion --yes --cleanup-tag || true
