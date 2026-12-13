@@ -56,8 +56,10 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           cp build/app/outputs/flutter-apk/app-release.apk siyaha.apk
+          flutter build apk --release --split-per-abi --target-platform android-arm64
+          cp build/app/outputs/flutter-apk/app-arm64-v8a-release.apk siyaha-klein.apk
           gh release delete testversion --yes --cleanup-tag || true
-          gh release create testversion siyaha.apk \
+          gh release create testversion siyaha.apk siyaha-klein.apk \
             --target "${{ github.sha }}" \
             --title "سياحة – نسخة تجريبية" \
             --notes "أحدث نسخة تجريبية لتطبيق سياحة للأندرويد. حمّل الملف siyaha.apk وثبّته."
