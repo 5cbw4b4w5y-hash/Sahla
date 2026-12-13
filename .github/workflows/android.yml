@@ -29,6 +29,20 @@ jobs:
           channel: stable
           cache: true
 
+      # Immer derselbe Schlüssel, damit Updates ohne Deinstallieren klappen.
+      - name: Signatur-Schlüssel einrichten
+        env:
+          KEYSTORE_B64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+        if: env.KEYSTORE_B64 != ''
+        run: |
+          echo "$KEYSTORE_B64" | base64 -d > android/app/siyaha-test.jks
+          cat > android/key.properties <<EOF
+          storeFile=siyaha-test.jks
+          storePassword=siyaha-test
+          keyAlias=siyaha
+          keyPassword=siyaha-test
+          EOF
+
       - name: Pakete laden
         run: flutter pub get
 
