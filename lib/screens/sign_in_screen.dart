@@ -98,7 +98,10 @@ class _SignInScreenState extends State<SignInScreen> {
                 labelText: 'رقم الموبايل',
                 hintText: '01xxxxxxxxx',
               ),
-              validator: validateEgyptPhone,
+              // Verwaltung darf auch ausländische Nummern nutzen.
+              validator: widget.role == UserRole.admin
+                  ? validateAnyPhone
+                  : validateEgyptPhone,
             ),
             const SizedBox(height: 24),
             FilledButton(
@@ -122,5 +125,12 @@ String? validateEgyptPhone(String? v) {
   if (!RegExp(r'^01[0125]\d{8}$').hasMatch(s)) {
     return 'رقم موبايل مصري من 11 رقم';
   }
+  return null;
+}
+
+/// Beliebige Handynummer mit 8 bis 15 Ziffern (nur Verwaltung).
+String? validateAnyPhone(String? v) {
+  final s = v?.trim() ?? '';
+  if (!RegExp(r'^\d{8,15}$').hasMatch(s)) return 'رقم غير صحيح';
   return null;
 }
