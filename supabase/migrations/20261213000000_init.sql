@@ -11,7 +11,10 @@ create type offer_status as enum ('pending', 'accepted', 'rejected');
 
 create table settings (
   id boolean primary key default true check (id),
-  commission_percent numeric not null default 12
+  commission_percent numeric not null default 12,
+  -- Handynummern, die sich als Verwaltung anmelden dürfen.
+  -- Eintragen mit: update settings set admin_phones = '{01xxxxxxxxx}';
+  admin_phones text[] not null default '{}'
 );
 insert into settings default values;
 
@@ -151,7 +154,9 @@ alter table settings enable row level security;
 create policy "settings lesen" on settings for select using (true);
 
 create policy "eigenes Profil" on profiles for all
-  using (id = auth.uid()) with check (id = auth.uid() and role <> 'admin');
+  using (id = auth.uid())
+  with check (id = auth.uid() and (role <> 'admin'
+    or phone = any (select unnest(admin_phones) from settings)));
 create policy "Profile lesen" on profiles for select using (auth.uid() is not null);
 
 create policy "Fahrer: eigene Fahrzeuge lesen" on vehicles for select
