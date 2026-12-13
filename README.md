@@ -19,6 +19,11 @@ Etappe 1 von 5: das Grundgerüst.
 
 ## Die App auf dem Android-Handy ausprobieren (ohne etwas zu installieren)
 
+Fester Download-Link für Tester, ohne GitHub-Konto (immer die neueste Version):
+https://github.com/5cbw4b4w5y-hash/Sahla/releases/download/testversion/siyaha.apk
+
+Oder über GitHub selbst:
+
 GitHub baut die App bei jeder Änderung automatisch.
 
 1. Auf GitHub im Repository oben auf **Actions** tippen.

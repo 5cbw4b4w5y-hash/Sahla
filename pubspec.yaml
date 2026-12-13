@@ -58,6 +58,20 @@ flutter:
   # the material Icons class.
   uses-material-design: true
 
+  # Schriften liegen in der App, damit sie auch ohne Internet
+  # und in jedem Browser gleich aussehen (Lizenz: assets/fonts/OFL.txt).
+  fonts:
+    - family: NotoSansArabic
+      fonts:
+        - asset: assets/fonts/NotoSansArabic-Regular.ttf
+        - asset: assets/fonts/NotoSansArabic-Bold.ttf
+          weight: 700
+    - family: NotoSans
+      fonts:
+        - asset: assets/fonts/NotoSans-Regular.ttf
+        - asset: assets/fonts/NotoSans-Bold.ttf
+          weight: 700
+
   # To add assets to your application, add an assets section, like this:
   # assets:
   #   - images/a_dot_burr.jpeg

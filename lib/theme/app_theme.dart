@@ -15,6 +15,8 @@ ThemeData buildAppTheme() {
   );
 
   return ThemeData(
+    fontFamily: 'NotoSansArabic',
+    fontFamilyFallback: const ['NotoSans'],
     colorScheme: scheme,
     scaffoldBackgroundColor: AppColors.background,
     appBarTheme: const AppBarTheme(
