@@ -35,7 +35,7 @@ class WelcomeScreen extends StatelessWidget {
               ),
               const SizedBox(height: 8),
               Text(
-                'حجز النقل السياحي بأسعار ثابتة',
+                'حجز النقل السياحي بسهولة',
                 textAlign: TextAlign.center,
                 style: theme.textTheme.bodyLarge,
               ),

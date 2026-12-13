@@ -1,8 +1,8 @@
 # سياحة (Siyaha)
 
-Buchungs-App für Touristentransport in Ägypten: Tour Operator buchen Limousine,
-Mikrobus, Minibus oder großen Bus zu Festpreisen, Transportanbieter nehmen die
-Aufträge an. Start in Luxor, später Assuan, Hurghada, Kairo und Sharm El Sheikh.
+Buchungs-App für Touristentransport in Ägypten: Tour Operator stellen eine Anfrage
+für Limousine, Mikrobus, Minibus oder großen Bus, Fahrer schicken Angebote mit
+ihrem Preis, der Kunde wählt nach Fahrzeug und Bewertung. Start in Luxor, später Assuan, Hurghada, Kairo und Sharm El Sheikh.
 
 Die App ist auf Arabisch (von rechts nach links) und startet nur für Android.
 

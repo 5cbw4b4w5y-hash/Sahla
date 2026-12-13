@@ -55,7 +55,7 @@ class CustomerHomeScreen extends StatelessWidget {
               ),
             ),
           const SizedBox(height: 16),
-          const ComingSoonNote(text: 'الحجز بالأسعار الثابتة قريباً'),
+          const ComingSoonNote(text: 'طلب العروض من السائقين قريباً'),
         ],
       ),
     );
