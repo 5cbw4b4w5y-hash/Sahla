@@ -14,9 +14,8 @@ class AppUser {
   final String name;
   final String phone;
 
-  /// Nur bei Reiseagenturen.
+  /// Nur bei Fahrern: Firma, auf die die Lizenz läuft.
   final String? companyName;
 
-  String get displayName =>
-      companyName?.isNotEmpty == true ? companyName! : name;
+  String get displayName => name;
 }

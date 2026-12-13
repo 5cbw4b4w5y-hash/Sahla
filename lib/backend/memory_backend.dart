@@ -46,6 +46,7 @@ class MemoryBackend extends Backend {
     required String name,
     required String phone,
     String? companyName,
+    String? nationalId,
   }) async {
     final existing = _users.values.where(
       (u) => u.phone == phone && u.role == role,
@@ -293,7 +294,6 @@ class MemoryBackend extends Backend {
       role: UserRole.customer,
       name: 'مدحت',
       phone: '01000000001',
-      companyName: 'نايل ترافل',
     );
     const ahmed = AppUser(
       id: 'demo-ahmed',

@@ -51,6 +51,7 @@ class SupabaseBackend extends Backend {
     required String name,
     required String phone,
     String? companyName,
+    String? nationalId,
   }) async {
     if (_db.auth.currentUser == null) await _db.auth.signInAnonymously();
     final row = await _db
@@ -64,6 +65,12 @@ class SupabaseBackend extends Backend {
         })
         .select()
         .single();
+    if (role == UserRole.driver && nationalId != null) {
+      await _db.from('driver_details').upsert({
+        'driver_id': _uid,
+        'national_id': nationalId,
+      });
+    }
     _user = _profile(row);
     notifyListeners();
     return _user!;
@@ -94,15 +101,14 @@ class SupabaseBackend extends Backend {
   );
 
   static const _requestSelect =
-      '*, customer:profiles!requests_customer_id_fkey(name, company_name)';
+      '*, customer:profiles!requests_customer_id_fkey(name)';
 
   static TripRequest _request(Map<String, dynamic> r) {
     final c = r['customer'] as Map<String, dynamic>?;
-    final company = c?['company_name'] as String?;
     return TripRequest(
       id: r['id'] as String,
       customerId: r['customer_id'] as String,
-      customerName: (company?.isNotEmpty == true ? company : c?['name']) ?? '',
+      customerName: c?['name'] as String? ?? '',
       city: City.values.byName(r['city'] as String),
       from: r['from_place'] as String,
       to: r['to_place'] as String,
@@ -168,10 +174,21 @@ class SupabaseBackend extends Backend {
   Future<String> driverName(String driverId) async {
     final row = await _db
         .from('profiles')
-        .select('name, phone')
+        .select('name, phone, company_name')
         .eq('id', driverId)
         .maybeSingle();
-    return row == null ? '' : '${row['name']} (${row['phone']})';
+    if (row == null) return '';
+    final details = await _db
+        .from('driver_details')
+        .select('national_id')
+        .eq('driver_id', driverId)
+        .maybeSingle();
+    final company = row['company_name'] as String?;
+    return [
+      '${row['name']} (${row['phone']})',
+      if (details != null) 'الرقم القومي: ${details['national_id']}',
+      if (company != null && company.isNotEmpty) 'الشركة: $company',
+    ].join('\n');
   }
 
   @override

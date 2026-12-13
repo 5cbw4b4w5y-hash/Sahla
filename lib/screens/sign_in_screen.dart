@@ -23,6 +23,7 @@ class _SignInScreenState extends State<SignInScreen> {
   final _name = TextEditingController();
   final _phone = TextEditingController();
   final _company = TextEditingController();
+  final _nationalId = TextEditingController();
   bool _busy = false;
 
   @override
@@ -30,8 +31,11 @@ class _SignInScreenState extends State<SignInScreen> {
     _name.dispose();
     _phone.dispose();
     _company.dispose();
+    _nationalId.dispose();
     super.dispose();
   }
+
+  bool get _isDriver => widget.role == UserRole.driver;
 
   String get _title => switch (widget.role) {
     UserRole.customer => 'دخول شركات السياحة',
@@ -47,9 +51,8 @@ class _SignInScreenState extends State<SignInScreen> {
       role: widget.role,
       name: _name.text.trim(),
       phone: _phone.text.trim(),
-      companyName: widget.role == UserRole.customer
-          ? _company.text.trim()
-          : null,
+      companyName: _isDriver ? _company.text.trim() : null,
+      nationalId: _isDriver ? _nationalId.text.trim() : null,
     );
     if (!mounted) return;
     final home = switch (widget.role) {
@@ -72,15 +75,6 @@ class _SignInScreenState extends State<SignInScreen> {
         child: ListView(
           padding: const EdgeInsets.all(16),
           children: [
-            if (widget.role == UserRole.customer) ...[
-              TextFormField(
-                key: const Key('company'),
-                controller: _company,
-                decoration: const InputDecoration(labelText: 'اسم الشركة'),
-                validator: _required,
-              ),
-              const SizedBox(height: 16),
-            ],
             TextFormField(
               key: const Key('name'),
               controller: _name,
@@ -103,6 +97,30 @@ class _SignInScreenState extends State<SignInScreen> {
                   ? validateAnyPhone
                   : validateEgyptPhone,
             ),
+            if (_isDriver) ...[
+              const SizedBox(height: 16),
+              TextFormField(
+                key: const Key('nationalId'),
+                controller: _nationalId,
+                keyboardType: TextInputType.number,
+                textDirection: TextDirection.ltr,
+                inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+                decoration: const InputDecoration(
+                  labelText: 'الرقم القومي',
+                  hintText: '14 رقم',
+                ),
+                validator: validateNationalId,
+              ),
+              const SizedBox(height: 16),
+              TextFormField(
+                key: const Key('company'),
+                controller: _company,
+                decoration: const InputDecoration(
+                  labelText: 'اسم الشركة المسجلة عليها الرخصة',
+                  hintText: 'اتركه فارغاً إذا كانت الرخصة باسمك',
+                ),
+              ),
+            ],
             const SizedBox(height: 24),
             FilledButton(
               key: const Key('signIn'),
@@ -132,5 +150,12 @@ String? validateEgyptPhone(String? v) {
 String? validateAnyPhone(String? v) {
   final s = v?.trim() ?? '';
   if (!RegExp(r'^\d{8,15}$').hasMatch(s)) return 'رقم غير صحيح';
+  return null;
+}
+
+/// Ägyptische Personalausweisnummer: 14 Ziffern, beginnt mit 2 oder 3.
+String? validateNationalId(String? v) {
+  final s = v?.trim() ?? '';
+  if (!RegExp(r'^[23]\d{13}$').hasMatch(s)) return 'الرقم القومي 14 رقم';
   return null;
 }

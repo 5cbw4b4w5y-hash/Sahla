@@ -21,6 +21,10 @@ abstract class Backend extends ChangeNotifier {
     required String name,
     required String phone,
     String? companyName,
+
+    /// Nur Fahrer: ägyptische Personalausweisnummer (الرقم القومي).
+    /// Wird getrennt gespeichert und nur von Fahrer und Verwaltung gelesen.
+    String? nationalId,
   });
 
   Future<void> signOut();

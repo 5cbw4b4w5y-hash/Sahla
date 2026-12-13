@@ -8,8 +8,11 @@ import 'package:sahla/services/update_checker.dart';
 Future<void> signIn(WidgetTester tester, Key roleButton, String phone) async {
   await tester.tap(find.byKey(roleButton));
   await tester.pumpAndSettle();
-  if (find.byKey(const Key('company')).evaluate().isNotEmpty) {
-    await tester.enterText(find.byKey(const Key('company')), 'نايل ترافل');
+  if (find.byKey(const Key('nationalId')).evaluate().isNotEmpty) {
+    await tester.enterText(
+      find.byKey(const Key('nationalId')),
+      '29001011234567',
+    );
   }
   await tester.enterText(find.byKey(const Key('name')), 'سامي');
   await tester.enterText(find.byKey(const Key('phone')), phone);
@@ -51,6 +54,26 @@ void main() {
     await tester.tap(find.byKey(const Key('signIn')));
     await tester.pumpAndSettle();
     expect(find.text('رقم موبايل مصري من 11 رقم'), findsOneWidget);
+  });
+
+  testWidgets('Agentur braucht keinen Firmennamen, Fahrer die ID-Nummer', (
+    tester,
+  ) async {
+    await tester.pumpWidget(const SiyahaApp());
+    await tester.tap(find.byKey(const Key('customerButton')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('company')), findsNothing);
+    expect(find.byKey(const Key('nationalId')), findsNothing);
+    await tester.tap(find.byType(BackButton));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('providerButton')));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byKey(const Key('name')), 'سامي');
+    await tester.enterText(find.byKey(const Key('phone')), '01012345678');
+    await tester.enterText(find.byKey(const Key('nationalId')), '123');
+    await tester.tap(find.byKey(const Key('signIn')));
+    await tester.pumpAndSettle();
+    expect(find.text('الرقم القومي 14 رقم'), findsOneWidget);
   });
 
   testWidgets('Neuer Fahrer ohne Fahrzeug bekommt einen Hinweis', (
