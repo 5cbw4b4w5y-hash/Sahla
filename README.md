@@ -15,7 +15,7 @@ Etappe 1 von 5: das Grundgerüst.
 - Startbildschirm mit zwei Knöpfen: „Ich bin eine Reiseagentur“ und „Ich bin Transportanbieter“
 - Seite für Tour Operator mit Städten (nur Luxor aktiv) und den vier Fahrzeugarten
 - Seite für Anbieter mit leeren Listen für neue Aufträge und Fahrten von heute
-- Farben (Grün, Terrakotta, Sand), alle an einer Stelle: `lib/theme/app_colors.dart`
+- Farben (Metallisches Cyan), alle an einer Stelle: `lib/theme/app_colors.dart`
 
 ## Die App auf dem Android-Handy ausprobieren (ohne etwas zu installieren)
 

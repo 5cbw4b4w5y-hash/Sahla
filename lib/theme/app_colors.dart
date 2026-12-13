@@ -2,26 +2,27 @@ import 'package:material_ui/material_ui.dart';
 
 /// Alle Farben der App an einer Stelle.
 /// Wer hier eine Farbe ändert, ändert sie in der ganzen App.
+/// Farbwelt „Metallisches Cyan“ (Sherif, 13.12.2026).
 class AppColors {
   AppColors._();
 
-  /// Grün: Kopfzeile, Hauptknöpfe, Überschriften, Symbole.
-  static const primary = Color(0xFF4D6E47);
+  /// Cyan: Kopfzeile, Hauptknöpfe, Überschriften, Symbole.
+  static const primary = Color(0xFF007080);
 
-  /// Terrakotta: kleine Akzente, sparsam einsetzen.
-  static const accent = Color(0xFFA2531C);
+  /// Kleine Akzente (gleich der Hauptfarbe, keine zweite Farbe).
+  static const accent = Color(0xFF007080);
 
-  /// Tinte: normale Schrift.
-  static const text = Color(0xFF26241F);
+  /// Normale Schrift.
+  static const text = Color(0xFF242D30);
 
-  /// Warmgrau: leise Schrift, Hinweise.
-  static const textMuted = Color(0xFF6E6A5E);
+  /// Leise Schrift, Hinweise.
+  static const textMuted = Color(0xFF5A676B);
 
-  /// Sand: Flächen, zweiter Knopf und Trennlinien.
-  static const sand = Color(0xFFE4DFD2);
+  /// Heller Cyan-Ton: zweiter Knopf und Trennlinien.
+  static const sand = Color(0xFFCDE6EA);
 
-  /// Heller Sand: Hintergrund der Bildschirme.
-  static const background = Color(0xFFF3F0E7);
+  /// Hintergrund der Bildschirme.
+  static const background = Color(0xFFE7F6F8);
 
   /// Weiß: Karten.
   static const surface = Color(0xFFFFFFFF);
