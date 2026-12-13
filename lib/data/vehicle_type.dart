@@ -4,8 +4,8 @@ import 'package:material_ui/material_ui.dart';
 /// `maxPassengers` ist ein Richtwert, den wir mit den Anbietern
 /// in Luxor noch bestätigen.
 enum VehicleType {
-  limousine(nameAr: 'ليموزين', maxPassengers: 3, icon: Icons.directions_car),
-  van16(nameAr: 'ميكروباص', maxPassengers: 16, icon: Icons.airport_shuttle),
+  limousine(nameAr: 'ليموزين', maxPassengers: 2, icon: Icons.directions_car),
+  van16(nameAr: 'ميكروباص', maxPassengers: 8, icon: Icons.airport_shuttle),
   minibus(
     nameAr: 'ميني باص',
     maxPassengers: 28,

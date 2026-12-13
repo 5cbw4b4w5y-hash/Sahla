@@ -33,7 +33,9 @@ void main() {
 
   test('Passendes Fahrzeug für die Gruppengröße', () {
     expect(VehicleType.suggestFor(2), VehicleType.limousine);
-    expect(VehicleType.suggestFor(10), VehicleType.van16);
+    expect(VehicleType.suggestFor(3), VehicleType.van16);
+    expect(VehicleType.suggestFor(8), VehicleType.van16);
+    expect(VehicleType.suggestFor(10), VehicleType.minibus);
     expect(VehicleType.suggestFor(20), VehicleType.minibus);
     expect(VehicleType.suggestFor(45), VehicleType.bus);
     expect(VehicleType.suggestFor(80), isNull);
