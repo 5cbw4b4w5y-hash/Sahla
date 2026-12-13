@@ -1,0 +1,347 @@
+import 'package:supabase_flutter/supabase_flutter.dart';
+
+import '../data/city.dart';
+import '../data/vehicle_type.dart';
+import '../models/app_user.dart';
+import '../models/offer.dart';
+import '../models/trip_request.dart';
+import '../models/vehicle.dart';
+import 'backend.dart';
+
+/// Echte Datenbank bei Supabase. Tabellen und Regeln:
+/// supabase/migrations/20261213000000_init.sql
+///
+/// Testphase: Anmeldung ohne SMS (anonym + Profil mit Handynummer).
+class SupabaseBackend extends Backend {
+  SupabaseBackend(this._db);
+
+  final SupabaseClient _db;
+  AppUser? _user;
+
+  /// Lädt ein vorhandenes Profil, wenn das Handy noch angemeldet ist.
+  Future<void> restore() async {
+    final uid = _db.auth.currentUser?.id;
+    if (uid == null) return;
+    final row = await _db.from('profiles').select().eq('id', uid).maybeSingle();
+    if (row != null) {
+      _user = _profile(row);
+      notifyListeners();
+    }
+  }
+
+  @override
+  AppUser? get currentUser => _user;
+
+  @override
+  DateTime today() => DateTime.now();
+
+  String get _uid => _db.auth.currentUser!.id;
+
+  static AppUser _profile(Map<String, dynamic> r) => AppUser(
+    id: r['id'] as String,
+    role: UserRole.values.byName(r['role'] as String),
+    name: r['name'] as String,
+    phone: r['phone'] as String,
+    companyName: r['company_name'] as String?,
+  );
+
+  @override
+  Future<AppUser> signIn({
+    required UserRole role,
+    required String name,
+    required String phone,
+    String? companyName,
+  }) async {
+    if (_db.auth.currentUser == null) await _db.auth.signInAnonymously();
+    final row = await _db
+        .from('profiles')
+        .upsert({
+          'id': _uid,
+          'role': role.name,
+          'name': name,
+          'phone': phone,
+          'company_name': companyName,
+        })
+        .select()
+        .single();
+    _user = _profile(row);
+    notifyListeners();
+    return _user!;
+  }
+
+  @override
+  Future<void> signOut() async {
+    await _db.auth.signOut();
+    _user = null;
+    notifyListeners();
+  }
+
+  static DateTime _date(Object? v) => DateTime.parse(v as String);
+  static String _day(DateTime d) =>
+      '${d.year}-${d.month.toString().padLeft(2, '0')}-'
+      '${d.day.toString().padLeft(2, '0')}';
+
+  static Vehicle _vehicle(Map<String, dynamic> r) => Vehicle(
+    id: r['id'] as String,
+    driverId: r['driver_id'] as String,
+    type: VehicleType.fromName(r['class'] as String),
+    model: r['model'] as String,
+    plate: r['plate'] as String,
+    year: r['year'] as int,
+    licenseExpires: _date(r['license_expires']),
+    review: ReviewStatus.values.byName(r['review'] as String),
+    rejectReason: r['reject_reason'] as String?,
+  );
+
+  static const _requestSelect =
+      '*, customer:profiles!requests_customer_id_fkey(name, company_name)';
+
+  static TripRequest _request(Map<String, dynamic> r) {
+    final c = r['customer'] as Map<String, dynamic>?;
+    final company = c?['company_name'] as String?;
+    return TripRequest(
+      id: r['id'] as String,
+      customerId: r['customer_id'] as String,
+      customerName: (company?.isNotEmpty == true ? company : c?['name']) ?? '',
+      city: City.values.byName(r['city'] as String),
+      from: r['from_place'] as String,
+      to: r['to_place'] as String,
+      pickupAt: _date(r['pickup_at']).toLocal(),
+      passengers: r['passengers'] as int,
+      vehicleType: VehicleType.fromName(r['class'] as String),
+      status: RequestStatus.values.byName(r['status'] as String),
+      createdAt: _date(r['created_at']).toLocal(),
+      notes: r['notes'] as String? ?? '',
+    );
+  }
+
+  @override
+  Future<List<Vehicle>> myVehicles() async {
+    final rows = await _db
+        .from('vehicles')
+        .select()
+        .eq('driver_id', _uid)
+        .order('created_at');
+    return rows.map(_vehicle).toList();
+  }
+
+  @override
+  Future<void> addVehicle({
+    required VehicleType type,
+    required String model,
+    required String plate,
+    required int year,
+    required DateTime licenseExpires,
+  }) async {
+    await _db.from('vehicles').insert({
+      'driver_id': _uid,
+      'class': type.name,
+      'model': model,
+      'plate': plate,
+      'year': year,
+      'license_expires': _day(licenseExpires),
+    });
+    notifyListeners();
+  }
+
+  @override
+  Future<void> renewLicense(String vehicleId, DateTime licenseExpires) async {
+    // Die Datenbank setzt das Fahrzeug dabei automatisch auf „in Prüfung“.
+    await _db
+        .from('vehicles')
+        .update({'license_expires': _day(licenseExpires)})
+        .eq('id', vehicleId);
+    notifyListeners();
+  }
+
+  @override
+  Future<List<Vehicle>> vehiclesToReview() async {
+    final rows = await _db
+        .from('vehicles')
+        .select()
+        .eq('review', 'pending')
+        .order('created_at');
+    return rows.map(_vehicle).toList();
+  }
+
+  @override
+  Future<String> driverName(String driverId) async {
+    final row = await _db
+        .from('profiles')
+        .select('name, phone')
+        .eq('id', driverId)
+        .maybeSingle();
+    return row == null ? '' : '${row['name']} (${row['phone']})';
+  }
+
+  @override
+  Future<void> reviewVehicle(
+    String vehicleId, {
+    required bool approve,
+    String? reason,
+  }) async {
+    await _db
+        .from('vehicles')
+        .update({
+          'review': approve ? 'approved' : 'rejected',
+          'reject_reason': approve ? null : reason,
+        })
+        .eq('id', vehicleId);
+    notifyListeners();
+  }
+
+  @override
+  Future<void> createRequest({
+    required City city,
+    required String from,
+    required String to,
+    required DateTime pickupAt,
+    required int passengers,
+    required VehicleType vehicleType,
+    String notes = '',
+  }) async {
+    await _db.from('requests').insert({
+      'customer_id': _uid,
+      'city': city.name,
+      'from_place': from,
+      'to_place': to,
+      'pickup_at': pickupAt.toUtc().toIso8601String(),
+      'passengers': passengers,
+      'class': vehicleType.name,
+      'notes': notes,
+    });
+    notifyListeners();
+  }
+
+  @override
+  Future<List<TripRequest>> myRequests() async {
+    final rows = await _db
+        .from('requests')
+        .select(_requestSelect)
+        .eq('customer_id', _uid)
+        .order('created_at', ascending: false);
+    return rows.map(_request).toList();
+  }
+
+  @override
+  Future<List<Offer>> offersFor(String requestId) async {
+    final rows = await _db
+        .from('offers')
+        .select(
+          '*, driver:profiles!offers_driver_id_fkey(name), '
+          'vehicle:vehicles(model, year)',
+        )
+        .eq('request_id', requestId)
+        .order('customer_price');
+    final driverIds = rows.map((r) => r['driver_id'] as String).toSet();
+    final ratings = driverIds.isEmpty
+        ? <Map<String, dynamic>>[]
+        : await _db
+              .from('driver_ratings')
+              .select()
+              .inFilter('driver_id', driverIds.toList());
+    final byDriver = {for (final r in ratings) r['driver_id'] as String: r};
+    return rows.map((r) {
+      final rating = byDriver[r['driver_id']];
+      return Offer(
+        id: r['id'] as String,
+        requestId: r['request_id'] as String,
+        driverId: r['driver_id'] as String,
+        driverName: (r['driver'] as Map?)?['name'] as String? ?? '',
+        vehicleId: r['vehicle_id'] as String,
+        vehicleModel: (r['vehicle'] as Map?)?['model'] as String? ?? '',
+        vehicleYear: (r['vehicle'] as Map?)?['year'] as int? ?? 0,
+        driverPrice: r['driver_price'] as int,
+        status: OfferStatus.values.byName(r['status'] as String),
+        createdAt: _date(r['created_at']),
+        ratingAverage: rating == null
+            ? null
+            : double.parse(rating['average'].toString()),
+        ratingCount: rating == null ? 0 : rating['count'] as int,
+      );
+    }).toList();
+  }
+
+  @override
+  Future<void> acceptOffer(String offerId) async {
+    await _db.rpc<void>('accept_offer', params: {'offer_id': offerId});
+    notifyListeners();
+  }
+
+  @override
+  Future<List<TripRequest>> openRequestsForDriver() async {
+    final now = today();
+    final classes = (await myVehicles())
+        .where((v) => v.canWork(now))
+        .map((v) => v.type.name)
+        .toSet()
+        .toList();
+    if (classes.isEmpty) return [];
+    final offered = await _db
+        .from('offers')
+        .select('request_id')
+        .eq('driver_id', _uid);
+    final done = offered.map((r) => r['request_id']).toSet();
+    final rows = await _db
+        .from('requests')
+        .select(_requestSelect)
+        .eq('status', 'open')
+        .inFilter('class', classes)
+        .gte('pickup_at', DateTime.now().toUtc().toIso8601String())
+        .order('pickup_at');
+    return rows.where((r) => !done.contains(r['id'])).map(_request).toList();
+  }
+
+  @override
+  Future<void> sendOffer({
+    required String requestId,
+    required String vehicleId,
+    required int driverPrice,
+  }) async {
+    // Provision und Endpreis setzt die Datenbank selbst.
+    await _db.from('offers').insert({
+      'request_id': requestId,
+      'driver_id': _uid,
+      'vehicle_id': vehicleId,
+      'driver_price': driverPrice,
+      'commission_percent': 0,
+      'customer_price': 0,
+    });
+    notifyListeners();
+  }
+
+  @override
+  Future<List<Offer>> myOffers() async {
+    final rows = await _db
+        .from('offers')
+        .select('*, vehicle:vehicles(model, year)')
+        .eq('driver_id', _uid)
+        .order('created_at', ascending: false);
+    return rows
+        .map(
+          (r) => Offer(
+            id: r['id'] as String,
+            requestId: r['request_id'] as String,
+            driverId: _uid,
+            driverName: _user?.name ?? '',
+            vehicleId: r['vehicle_id'] as String,
+            vehicleModel: (r['vehicle'] as Map?)?['model'] as String? ?? '',
+            vehicleYear: (r['vehicle'] as Map?)?['year'] as int? ?? 0,
+            driverPrice: r['driver_price'] as int,
+            status: OfferStatus.values.byName(r['status'] as String),
+            createdAt: _date(r['created_at']),
+          ),
+        )
+        .toList();
+  }
+
+  @override
+  Future<TripRequest?> requestById(String id) async {
+    final row = await _db
+        .from('requests')
+        .select(_requestSelect)
+        .eq('id', id)
+        .maybeSingle();
+    return row == null ? null : _request(row);
+  }
+}

@@ -47,19 +47,26 @@ language sql stable as $$
   select v.review = 'approved' and v.license_expires >= current_date
 $$;
 
+-- Fahrer dürfen den Prüfstatus nicht selbst ändern.
 -- Neue Lizenz: zurück in die Prüfung.
-create function on_license_change() returns trigger
-language plpgsql as $$
+create function on_vehicle_update() returns trigger
+language plpgsql security definer set search_path = public as $$
 begin
-  if new.license_expires is distinct from old.license_expires
-     or new.license_photo is distinct from old.license_photo then
-    new.review := 'pending';
-    new.reject_reason := null;
+  if (select role from profiles where id = auth.uid()) is distinct from 'admin' then
+    new.driver_id := old.driver_id;
+    if new.license_expires is distinct from old.license_expires
+       or new.license_photo is distinct from old.license_photo then
+      new.review := 'pending';
+      new.reject_reason := null;
+    else
+      new.review := old.review;
+      new.reject_reason := old.reject_reason;
+    end if;
   end if;
   return new;
 end $$;
 create trigger vehicles_license_change before update on vehicles
-  for each row execute function on_license_change();
+  for each row execute function on_vehicle_update();
 
 create table requests (
   id uuid primary key default gen_random_uuid(),
@@ -90,7 +97,7 @@ create table offers (
 
 -- Provision beim Anlegen festschreiben; nur gültige Fahrzeuge.
 create function on_offer_insert() returns trigger
-language plpgsql security definer as $$
+language plpgsql security definer set search_path = public as $$
 declare v vehicles; pct numeric;
 begin
   select * into v from vehicles where id = new.vehicle_id;
@@ -122,7 +129,7 @@ create view driver_ratings as
 
 -- Angebot annehmen: eines angenommen, die anderen abgelehnt, Anfrage gebucht.
 create function accept_offer(offer_id uuid) returns void
-language plpgsql security definer as $$
+language plpgsql security definer set search_path = public as $$
 declare o offers;
 begin
   select * into o from offers where id = offer_id;
@@ -139,9 +146,29 @@ begin
 end $$;
 
 -- Zugriffsregeln
+-- Hilfsfunktionen umgehen die Regeln gezielt, damit sich die Regeln von
+-- requests und offers nicht gegenseitig endlos aufrufen.
 create function my_role() returns user_role
-language sql stable security definer as $$
+language sql stable security definer set search_path = public as $$
   select role from profiles where id = auth.uid()
+$$;
+
+create function is_my_request(rid uuid) returns boolean
+language sql stable security definer set search_path = public as $$
+  select exists (select 1 from requests where id = rid and customer_id = auth.uid())
+$$;
+
+create function i_offered_on(rid uuid) returns boolean
+language sql stable security definer set search_path = public as $$
+  select exists (select 1 from offers where request_id = rid and driver_id = auth.uid())
+$$;
+
+create function vehicle_in_my_offers(vid uuid) returns boolean
+language sql stable security definer set search_path = public as $$
+  select exists (
+    select 1 from offers o join requests r on r.id = o.request_id
+    where o.vehicle_id = vid and r.customer_id = auth.uid()
+  )
 $$;
 
 alter table profiles enable row level security;
@@ -153,37 +180,39 @@ alter table settings enable row level security;
 
 create policy "settings lesen" on settings for select using (true);
 
-create policy "eigenes Profil" on profiles for all
+create policy "Profile lesen" on profiles for select using (auth.uid() is not null);
+create policy "eigenes Profil anlegen" on profiles for insert
+  with check (id = auth.uid() and (role <> 'admin'
+    or phone = any (select unnest(admin_phones) from settings)));
+create policy "eigenes Profil ändern" on profiles for update
   using (id = auth.uid())
   with check (id = auth.uid() and (role <> 'admin'
     or phone = any (select unnest(admin_phones) from settings)));
-create policy "Profile lesen" on profiles for select using (auth.uid() is not null);
 
-create policy "Fahrer: eigene Fahrzeuge lesen" on vehicles for select
-  using (driver_id = auth.uid() or my_role() = 'admin');
+create policy "Fahrzeuge lesen" on vehicles for select
+  using (driver_id = auth.uid() or my_role() = 'admin'
+         or vehicle_in_my_offers(id));
 create policy "Fahrer: Fahrzeug anlegen" on vehicles for insert
   with check (driver_id = auth.uid() and review = 'pending');
-create policy "Fahrer: Lizenz erneuern" on vehicles for update
-  using (driver_id = auth.uid()) with check (driver_id = auth.uid());
-create policy "Verwaltung: prüfen" on vehicles for update
-  using (my_role() = 'admin');
+create policy "Fahrzeug ändern" on vehicles for update
+  using (driver_id = auth.uid() or my_role() = 'admin');
 
-create policy "Agentur: eigene Anfragen" on requests for all
-  using (customer_id = auth.uid()) with check (customer_id = auth.uid());
-create policy "Fahrer: offene Anfragen lesen" on requests for select
-  using (my_role() = 'driver' and status = 'open'
-         or exists (select 1 from offers where request_id = requests.id
-                    and driver_id = auth.uid())
+create policy "Anfragen lesen" on requests for select
+  using (customer_id = auth.uid()
+         or (my_role() = 'driver' and status = 'open')
+         or i_offered_on(id)
          or my_role() = 'admin');
+create policy "Agentur: Anfrage anlegen" on requests for insert
+  with check (customer_id = auth.uid() and status = 'open');
+create policy "Agentur: Anfrage ändern" on requests for update
+  using (customer_id = auth.uid()) with check (customer_id = auth.uid());
 
 create policy "Fahrer: Angebot senden" on offers for insert
-  with check (driver_id = auth.uid());
+  with check (driver_id = auth.uid() and my_role() = 'driver');
 create policy "Angebote lesen" on offers for select
-  using (driver_id = auth.uid()
-         or exists (select 1 from requests where id = offers.request_id
-                    and customer_id = auth.uid())
+  using (driver_id = auth.uid() or is_my_request(request_id)
          or my_role() = 'admin');
 
 create policy "Bewertungen lesen" on ratings for select using (true);
 create policy "Agentur bewertet" on ratings for insert
-  with check (customer_id = auth.uid());
+  with check (customer_id = auth.uid() and is_my_request(request_id));
