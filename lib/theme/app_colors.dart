@@ -2,27 +2,27 @@ import 'package:material_ui/material_ui.dart';
 
 /// Alle Farben der App an einer Stelle.
 /// Wer hier eine Farbe ändert, ändert sie in der ganzen App.
-///
-/// VORLÄUFIG: Diese Farben sind Platzhalter, bis die genauen
-/// Farbwerte (Hex-Codes) feststehen.
 class AppColors {
   AppColors._();
 
-  /// Hauptfarbe: Kopfzeile, große Knöpfe.
-  static const primary = Color(0xFF0E5E6F);
+  /// Grün: Kopfzeile, Hauptknöpfe, Überschriften, Symbole.
+  static const primary = Color(0xFF4D6E47);
 
-  /// Akzentfarbe: Hervorhebungen, zweiter Knopf.
-  static const accent = Color(0xFFC9A227);
+  /// Terrakotta: kleine Akzente, sparsam einsetzen.
+  static const accent = Color(0xFFA2531C);
 
-  /// Hintergrund der Bildschirme.
-  static const background = Color(0xFFFAF7F0);
+  /// Tinte: normale Schrift.
+  static const text = Color(0xFF26241F);
 
-  /// Karten und Flächen.
+  /// Warmgrau: leise Schrift, Hinweise.
+  static const textMuted = Color(0xFF6E6A5E);
+
+  /// Sand: Flächen, zweiter Knopf und Trennlinien.
+  static const sand = Color(0xFFE4DFD2);
+
+  /// Heller Sand: Hintergrund der Bildschirme.
+  static const background = Color(0xFFF3F0E7);
+
+  /// Weiß: Karten.
   static const surface = Color(0xFFFFFFFF);
-
-  /// Normale Schrift.
-  static const text = Color(0xFF1F2A2E);
-
-  /// Leise Schrift, z. B. Hinweise.
-  static const textMuted = Color(0xFF5F6B70);
 }

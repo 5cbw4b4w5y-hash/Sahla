@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../theme/app_colors.dart';
 import 'customer_home_screen.dart';
 import 'provider_home_screen.dart';
 
@@ -53,8 +54,8 @@ class WelcomeScreen extends StatelessWidget {
               FilledButton.icon(
                 key: const Key('providerButton'),
                 style: FilledButton.styleFrom(
-                  backgroundColor: theme.colorScheme.secondary,
-                  foregroundColor: theme.colorScheme.onSecondary,
+                  backgroundColor: AppColors.sand,
+                  foregroundColor: AppColors.primary,
                 ),
                 icon: const Icon(Icons.local_shipping),
                 label: const Text('أنا مقدم خدمة نقل'),

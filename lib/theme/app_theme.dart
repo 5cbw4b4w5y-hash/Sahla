@@ -10,6 +10,8 @@ ThemeData buildAppTheme() {
     primary: AppColors.primary,
     secondary: AppColors.accent,
     surface: AppColors.surface,
+    outline: AppColors.sand,
+    outlineVariant: AppColors.sand,
   );
 
   return ThemeData(
@@ -39,6 +41,7 @@ ThemeData buildAppTheme() {
       bodyLarge: TextStyle(fontSize: 18, color: AppColors.text),
       bodyMedium: TextStyle(fontSize: 16, color: AppColors.textMuted),
     ),
+    dividerTheme: const DividerThemeData(color: AppColors.sand),
     filledButtonTheme: FilledButtonThemeData(
       style: FilledButton.styleFrom(
         minimumSize: const Size.fromHeight(64),

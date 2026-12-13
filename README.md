@@ -15,7 +15,7 @@ Etappe 1 von 5: das Grundgerüst.
 - Startbildschirm mit zwei Knöpfen: „Ich bin eine Reiseagentur“ und „Ich bin Transportanbieter“
 - Seite für Tour Operator mit Städten (nur Luxor aktiv) und den vier Fahrzeugarten
 - Seite für Anbieter mit leeren Listen für neue Aufträge und Fahrten von heute
-- Farben vorläufig, alle an einer Stelle: `lib/theme/app_colors.dart`
+- Farben (Grün, Terrakotta, Sand), alle an einer Stelle: `lib/theme/app_colors.dart`
 
 ## Die App auf dem Android-Handy ausprobieren (ohne etwas zu installieren)
 
@@ -26,6 +26,12 @@ GitHub baut die App bei jeder Änderung automatisch.
 3. Ganz unten bei **Artifacts** auf `siyaha-android-apk` tippen. Es lädt eine ZIP-Datei.
 4. ZIP auf dem Handy öffnen, `app-release.apk` antippen und installieren.
    Android fragt einmal, ob Installationen aus dieser Quelle erlaubt sind: zulassen.
+
+## Die App im Browser ausprobieren (auch iPhone)
+
+Web-Version: https://5cbw4b4w5y-hash.github.io/Sahla/
+
+Einmalig nötig: auf GitHub unter **Settings > Pages** bei „Source“ **GitHub Actions** wählen.
 
 ## Aufbau des Codes
 
