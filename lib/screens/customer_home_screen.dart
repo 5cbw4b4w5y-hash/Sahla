@@ -51,11 +51,11 @@ class CustomerHomeScreen extends StatelessWidget {
                   color: theme.colorScheme.primary,
                 ),
                 title: Text(type.nameAr, style: theme.textTheme.titleLarge),
-                subtitle: Text('حتى ${type.maxPassengers} راكب'),
+                subtitle: Text('عدد الركاب حتى ${type.maxPassengers}'),
               ),
             ),
           const SizedBox(height: 16),
-          const ComingSoonNote(text: 'طلب العروض من السائقين قريباً'),
+          const ComingSoonNote(text: 'الحجز متاح قريباً'),
         ],
       ),
     );

@@ -33,10 +33,8 @@ class _WelcomeScreenState extends State<WelcomeScreen> {
     await showDialog<void>(
       context: context,
       builder: (context) => AlertDialog(
-        title: const Text('نسخة جديدة متاحة'),
-        content: const Text(
-          'يوجد تحديث جديد لتطبيق سياحة. حمّل النسخة الجديدة وثبّتها.',
-        ),
+        title: const Text('تحديث جديد'),
+        content: const Text('نسخة أحدث من التطبيق متاحة للتحميل.'),
         actions: [
           TextButton(
             onPressed: () => Navigator.of(context).pop(),
@@ -83,7 +81,7 @@ class _WelcomeScreenState extends State<WelcomeScreen> {
               ),
               const SizedBox(height: 8),
               Text(
-                'حجز النقل السياحي بسهولة',
+                'نقل سياحي في مصر',
                 textAlign: TextAlign.center,
                 style: theme.textTheme.bodyLarge,
               ),
@@ -106,7 +104,7 @@ class _WelcomeScreenState extends State<WelcomeScreen> {
                   foregroundColor: AppColors.primary,
                 ),
                 icon: const Icon(Icons.local_shipping),
-                label: const Text('أنا مقدم خدمة نقل'),
+                label: const Text('أنا سائق أو صاحب سيارة'),
                 onPressed: () => Navigator.of(context).push(
                   MaterialPageRoute<void>(
                     builder: (_) => const ProviderHomeScreen(),

@@ -18,13 +18,13 @@ class ProviderHomeScreen extends StatelessWidget {
         children: [
           Text('طلبات جديدة', style: theme.textTheme.titleLarge),
           const SizedBox(height: 8),
-          const _EmptyCard(text: 'لا توجد طلبات جديدة الآن'),
+          const _EmptyCard(text: 'لا توجد طلبات جديدة'),
           const SizedBox(height: 24),
           Text('رحلات اليوم', style: theme.textTheme.titleLarge),
           const SizedBox(height: 8),
           const _EmptyCard(text: 'لا توجد رحلات اليوم'),
           const SizedBox(height: 16),
-          const ComingSoonNote(text: 'قبول ورفض الطلبات قريباً'),
+          const ComingSoonNote(text: 'استقبال الطلبات متاح قريباً'),
         ],
       ),
     );
