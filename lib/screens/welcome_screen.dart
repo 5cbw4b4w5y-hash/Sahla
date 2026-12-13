@@ -1,5 +1,8 @@
 import 'package:material_ui/material_ui.dart';
 
+import 'package:url_launcher/url_launcher.dart';
+
+import '../services/update_checker.dart';
 import '../theme/app_colors.dart';
 import 'customer_home_screen.dart';
 import 'provider_home_screen.dart';
@@ -7,8 +10,53 @@ import 'provider_home_screen.dart';
 /// Erster Bildschirm: Wer bist du?
 /// Zwei große Knöpfe, sonst nichts. Die Anmeldung mit Handynummer
 /// kommt in Etappe 2 davor.
-class WelcomeScreen extends StatelessWidget {
-  const WelcomeScreen({super.key});
+class WelcomeScreen extends StatefulWidget {
+  const WelcomeScreen({super.key, this.updateChecker});
+
+  /// Für Tests austauschbar.
+  final UpdateChecker? updateChecker;
+
+  @override
+  State<WelcomeScreen> createState() => _WelcomeScreenState();
+}
+
+class _WelcomeScreenState extends State<WelcomeScreen> {
+  @override
+  void initState() {
+    super.initState();
+    _checkForUpdate();
+  }
+
+  Future<void> _checkForUpdate() async {
+    final checker = widget.updateChecker ?? UpdateChecker();
+    if (!await checker.isUpdateAvailable() || !mounted) return;
+    await showDialog<void>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('نسخة جديدة متاحة'),
+        content: const Text(
+          'يوجد تحديث جديد لتطبيق سياحة. حمّل النسخة الجديدة وثبّتها.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(context).pop(),
+            child: const Text('لاحقاً'),
+          ),
+          FilledButton(
+            style: FilledButton.styleFrom(minimumSize: const Size(120, 48)),
+            onPressed: () {
+              Navigator.of(context).pop();
+              launchUrl(
+                Uri.parse(UpdateChecker.downloadUrl),
+                mode: LaunchMode.externalApplication,
+              );
+            },
+            child: const Text('تحميل'),
+          ),
+        ],
+      ),
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
