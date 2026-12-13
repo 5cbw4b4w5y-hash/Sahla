@@ -1,15 +1,13 @@
 import 'package:material_ui/material_ui.dart';
-
 import 'package:url_launcher/url_launcher.dart';
 
+import '../models/app_user.dart';
 import '../services/update_checker.dart';
 import '../theme/app_colors.dart';
-import 'customer_home_screen.dart';
-import 'provider_home_screen.dart';
+import 'sign_in_screen.dart';
 
 /// Erster Bildschirm: Wer bist du?
-/// Zwei große Knöpfe, sonst nichts. Die Anmeldung mit Handynummer
-/// kommt in Etappe 2 davor.
+/// Langes Drücken auf das Logo öffnet den Zugang für die Verwaltung.
 class WelcomeScreen extends StatefulWidget {
   const WelcomeScreen({super.key, this.updateChecker});
 
@@ -56,6 +54,12 @@ class _WelcomeScreenState extends State<WelcomeScreen> {
     );
   }
 
+  void _open(UserRole role) {
+    Navigator.of(
+      context,
+    ).push(MaterialPageRoute<void>(builder: (_) => SignInScreen(role: role)));
+  }
+
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
@@ -68,16 +72,20 @@ class _WelcomeScreenState extends State<WelcomeScreen> {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               const Spacer(),
-              Icon(
-                Icons.directions_bus_filled,
-                size: 72,
-                color: theme.colorScheme.primary,
-              ),
-              const SizedBox(height: 16),
-              Text(
-                'سياحة',
-                textAlign: TextAlign.center,
-                style: theme.textTheme.headlineLarge,
+              GestureDetector(
+                key: const Key('logo'),
+                onLongPress: () => _open(UserRole.admin),
+                child: Column(
+                  children: [
+                    Icon(
+                      Icons.directions_bus_filled,
+                      size: 72,
+                      color: theme.colorScheme.primary,
+                    ),
+                    const SizedBox(height: 16),
+                    Text('سياحة', style: theme.textTheme.headlineLarge),
+                  ],
+                ),
               ),
               const SizedBox(height: 8),
               Text(
@@ -90,11 +98,7 @@ class _WelcomeScreenState extends State<WelcomeScreen> {
                 key: const Key('customerButton'),
                 icon: const Icon(Icons.business_center),
                 label: const Text('أنا شركة سياحة'),
-                onPressed: () => Navigator.of(context).push(
-                  MaterialPageRoute<void>(
-                    builder: (_) => const CustomerHomeScreen(),
-                  ),
-                ),
+                onPressed: () => _open(UserRole.customer),
               ),
               const SizedBox(height: 16),
               FilledButton.icon(
@@ -105,11 +109,7 @@ class _WelcomeScreenState extends State<WelcomeScreen> {
                 ),
                 icon: const Icon(Icons.local_shipping),
                 label: const Text('أنا سائق أو صاحب سيارة'),
-                onPressed: () => Navigator.of(context).push(
-                  MaterialPageRoute<void>(
-                    builder: (_) => const ProviderHomeScreen(),
-                  ),
-                ),
+                onPressed: () => _open(UserRole.driver),
               ),
               const SizedBox(height: 24),
             ],

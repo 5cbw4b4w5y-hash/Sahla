@@ -6,15 +6,18 @@ ihrem Preis, der Kunde wählt nach Fahrzeug und Bewertung. Start in Luxor, spät
 
 Die App ist auf Arabisch (von rechts nach links) und startet nur für Android.
 
-<img src="docs/screenshots/start.png" width="240"> <img src="docs/screenshots/kunde.png" width="240">
+<img src="docs/screenshots/start.png" width="240"> <img src="docs/screenshots/kunde.png" width="240"> <img src="docs/screenshots/angebote.png" width="240">
 
 ## Stand
 
-Etappe 1 von 5: das Grundgerüst.
+Etappe 2 von 5: Anfragen, Angebote, Fahrzeuge (Daten vorerst nur im Handy, mit Beispieldaten).
 
-- Startbildschirm mit zwei Knöpfen: „Ich bin eine Reiseagentur“ und „Ich bin Transportanbieter“
-- Seite für Tour Operator mit Städten (nur Luxor aktiv) und den vier Fahrzeugarten
-- Seite für Anbieter mit leeren Listen für neue Aufträge und Fahrten von heute
+- Anmeldung mit Name und Handynummer (SMS-Code folgt mit Supabase)
+- Reiseagentur: Anfrage stellen (Strecke, Termin, Personen, Fahrzeugklasse), Angebote mit Preis, Bewertung und Fahrzeug vergleichen, eines wählen
+- Fahrer: Fahrzeug mit Lizenz-Ablaufdatum eintragen, passende Anfragen sehen, Angebot mit eigenem Preis senden (App schlägt 12 % Provision auf)
+- Abgelaufene Lizenz sperrt das Fahrzeug, bis die neue Lizenz eingetragen und geprüft ist
+- Verwaltung (langes Drücken auf das Logo): Fahrzeuge prüfen und freigeben oder ablehnen
+- Datenbank-Aufbau für Supabase: `supabase/migrations/`
 - Farben (Metallisches Cyan), alle an einer Stelle: `lib/theme/app_colors.dart`
 
 ## Die App auf dem Android-Handy ausprobieren (ohne etwas zu installieren)

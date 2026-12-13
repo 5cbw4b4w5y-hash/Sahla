@@ -1,0 +1,139 @@
+import 'package:flutter_test/flutter_test.dart';
+import 'package:sahla/backend/memory_backend.dart';
+import 'package:sahla/data/city.dart';
+import 'package:sahla/data/vehicle_type.dart';
+import 'package:sahla/models/app_user.dart';
+import 'package:sahla/models/offer.dart';
+import 'package:sahla/models/trip_request.dart';
+import 'package:sahla/models/vehicle.dart';
+
+void main() {
+  var now = DateTime(2027, 1, 10, 12);
+  late MemoryBackend b;
+
+  setUp(() {
+    now = DateTime(2027, 1, 10, 12);
+    b = MemoryBackend(clock: () => now, withDemoData: false);
+  });
+
+  Future<void> asDriver() =>
+      b.signIn(role: UserRole.driver, name: 'أحمد', phone: '01000000010');
+  Future<void> asCustomer() => b.signIn(
+    role: UserRole.customer,
+    name: 'مدحت',
+    phone: '01000000011',
+    companyName: 'نايل',
+  );
+  Future<void> asAdmin() =>
+      b.signIn(role: UserRole.admin, name: 'شريف', phone: '01000000012');
+
+  test('Provision: Kunde zahlt Fahrerpreis plus 12 Prozent', () {
+    expect(customerPriceFor(1000), 1120);
+    expect(customerPriceFor(850), 952);
+  });
+
+  test('Ablauf: Fahrzeug prüfen, Anfrage, Angebot, Auswahl', () async {
+    await asDriver();
+    await b.addVehicle(
+      type: VehicleType.van16,
+      model: 'تويوتا هايس',
+      plate: 'ق ص ن 123',
+      year: 2020,
+      licenseExpires: DateTime(2027, 6, 30),
+    );
+    final vehicle = (await b.myVehicles()).single;
+    expect(vehicle.stateOn(now), VehicleState.pending);
+
+    await asCustomer();
+    await b.createRequest(
+      city: City.luxor,
+      from: 'مطار الأقصر',
+      to: 'فندق',
+      pickupAt: DateTime(2027, 1, 12, 9),
+      passengers: 6,
+      vehicleType: VehicleType.van16,
+    );
+
+    // Noch nicht freigegeben: Fahrer sieht nichts.
+    await asDriver();
+    expect(await b.openRequestsForDriver(), isEmpty);
+
+    await asAdmin();
+    await b.reviewVehicle(vehicle.id, approve: true);
+
+    await asDriver();
+    final open = await b.openRequestsForDriver();
+    expect(open, hasLength(1));
+    await b.sendOffer(
+      requestId: open.single.id,
+      vehicleId: vehicle.id,
+      driverPrice: 1000,
+    );
+    // Nach dem Angebot verschwindet die Anfrage aus „الطلبات“.
+    expect(await b.openRequestsForDriver(), isEmpty);
+
+    await asCustomer();
+    final request = (await b.myRequests()).single;
+    final offer = (await b.offersFor(request.id)).single;
+    expect(offer.customerPrice, 1120);
+    await b.acceptOffer(offer.id);
+    expect((await b.myRequests()).single.status, RequestStatus.booked);
+  });
+
+  test(
+    'Abgelaufene Lizenz sperrt das Fahrzeug bis zur neuen Prüfung',
+    () async {
+      await asDriver();
+      await b.addVehicle(
+        type: VehicleType.limousine,
+        model: 'كيا سيراتو',
+        plate: 'أ ب ج 1',
+        year: 2022,
+        licenseExpires: DateTime(2027, 1, 15),
+      );
+      final id = (await b.myVehicles()).single.id;
+      await asAdmin();
+      await b.reviewVehicle(id, approve: true);
+      await asDriver();
+
+      // Am Ablauftag noch gültig.
+      now = DateTime(2027, 1, 15, 23);
+      expect((await b.myVehicles()).single.stateOn(now), VehicleState.approved);
+
+      // Einen Tag später gesperrt, Angebot nicht möglich.
+      now = DateTime(2027, 1, 16, 8);
+      expect((await b.myVehicles()).single.stateOn(now), VehicleState.frozen);
+      expect(
+        () => b.sendOffer(requestId: 'x', vehicleId: id, driverPrice: 500),
+        throwsStateError,
+      );
+
+      // Neue Lizenz: zurück in die Prüfung, nach Freigabe wieder aktiv.
+      await b.renewLicense(id, DateTime(2028, 1, 15));
+      expect((await b.myVehicles()).single.stateOn(now), VehicleState.pending);
+      await asAdmin();
+      expect(await b.vehiclesToReview(), hasLength(1));
+      await b.reviewVehicle(id, approve: true);
+      await asDriver();
+      expect((await b.myVehicles()).single.stateOn(now), VehicleState.approved);
+    },
+  );
+
+  test('Abgelehntes Fahrzeug behält den Grund', () async {
+    await asDriver();
+    await b.addVehicle(
+      type: VehicleType.bus,
+      model: 'يوتونج',
+      plate: 'س ي 9',
+      year: 2018,
+      licenseExpires: DateTime(2027, 12, 31),
+    );
+    final id = (await b.myVehicles()).single.id;
+    await asAdmin();
+    await b.reviewVehicle(id, approve: false, reason: 'الصورة غير واضحة');
+    await asDriver();
+    final v = (await b.myVehicles()).single;
+    expect(v.stateOn(now), VehicleState.rejected);
+    expect(v.rejectReason, 'الصورة غير واضحة');
+  });
+}

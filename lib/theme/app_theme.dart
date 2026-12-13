@@ -51,6 +51,11 @@ ThemeData buildAppTheme() {
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
       ),
     ),
+    floatingActionButtonTheme: const FloatingActionButtonThemeData(
+      backgroundColor: AppColors.primary,
+      foregroundColor: Colors.white,
+      extendedTextStyle: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
+    ),
     cardTheme: CardThemeData(
       color: AppColors.surface,
       elevation: 1,

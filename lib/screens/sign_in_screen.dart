@@ -1,0 +1,126 @@
+import 'package:flutter/services.dart';
+import 'package:material_ui/material_ui.dart';
+
+import '../app_scope.dart';
+import '../models/app_user.dart';
+import 'admin/admin_home_screen.dart';
+import 'customer/customer_home_screen.dart';
+import 'driver/driver_home_screen.dart';
+
+/// Anmeldung mit Name und Handynummer.
+/// Der Bestätigungscode per SMS kommt, sobald die Datenbank verbunden ist.
+class SignInScreen extends StatefulWidget {
+  const SignInScreen({super.key, required this.role});
+
+  final UserRole role;
+
+  @override
+  State<SignInScreen> createState() => _SignInScreenState();
+}
+
+class _SignInScreenState extends State<SignInScreen> {
+  final _form = GlobalKey<FormState>();
+  final _name = TextEditingController();
+  final _phone = TextEditingController();
+  final _company = TextEditingController();
+  bool _busy = false;
+
+  @override
+  void dispose() {
+    _name.dispose();
+    _phone.dispose();
+    _company.dispose();
+    super.dispose();
+  }
+
+  String get _title => switch (widget.role) {
+    UserRole.customer => 'دخول شركات السياحة',
+    UserRole.driver => 'دخول السائقين',
+    UserRole.admin => 'دخول الإدارة',
+  };
+
+  Future<void> _submit() async {
+    if (!_form.currentState!.validate()) return;
+    setState(() => _busy = true);
+    final backend = AppScope.of(context);
+    await backend.signIn(
+      role: widget.role,
+      name: _name.text.trim(),
+      phone: _phone.text.trim(),
+      companyName: widget.role == UserRole.customer
+          ? _company.text.trim()
+          : null,
+    );
+    if (!mounted) return;
+    final home = switch (widget.role) {
+      UserRole.customer => const CustomerHomeScreen(),
+      UserRole.driver => const DriverHomeScreen(),
+      UserRole.admin => const AdminHomeScreen(),
+    };
+    Navigator.of(context).pushAndRemoveUntil(
+      MaterialPageRoute<void>(builder: (_) => home),
+      (route) => route.isFirst,
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(title: Text(_title)),
+      body: Form(
+        key: _form,
+        child: ListView(
+          padding: const EdgeInsets.all(16),
+          children: [
+            if (widget.role == UserRole.customer) ...[
+              TextFormField(
+                key: const Key('company'),
+                controller: _company,
+                decoration: const InputDecoration(labelText: 'اسم الشركة'),
+                validator: _required,
+              ),
+              const SizedBox(height: 16),
+            ],
+            TextFormField(
+              key: const Key('name'),
+              controller: _name,
+              decoration: const InputDecoration(labelText: 'الاسم'),
+              validator: _required,
+            ),
+            const SizedBox(height: 16),
+            TextFormField(
+              key: const Key('phone'),
+              controller: _phone,
+              keyboardType: TextInputType.phone,
+              textDirection: TextDirection.ltr,
+              inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+              decoration: const InputDecoration(
+                labelText: 'رقم الموبايل',
+                hintText: '01xxxxxxxxx',
+              ),
+              validator: validateEgyptPhone,
+            ),
+            const SizedBox(height: 24),
+            FilledButton(
+              key: const Key('signIn'),
+              onPressed: _busy ? null : _submit,
+              child: const Text('دخول'),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  static String? _required(String? v) =>
+      (v == null || v.trim().isEmpty) ? 'مطلوب' : null;
+}
+
+/// Ägyptische Handynummer: 11 Ziffern, beginnt mit 010, 011, 012 oder 015.
+String? validateEgyptPhone(String? v) {
+  final s = v?.trim() ?? '';
+  if (!RegExp(r'^01[0125]\d{8}$').hasMatch(s)) {
+    return 'رقم موبايل مصري من 11 رقم';
+  }
+  return null;
+}

@@ -1,0 +1,184 @@
+-- Datenbank für سياحة (Etappe 2). Wird mit dem Supabase-Konto eingespielt.
+-- Regeln: Fahrer tragen Fahrzeuge ein, Verwaltung prüft; abgelaufene
+-- Lizenz sperrt das Fahrzeug; Fahrer bieten mit eigenem Preis, die App
+-- schlägt die Provision auf; Agentur wählt ein Angebot.
+
+create type user_role as enum ('customer', 'driver', 'admin');
+create type vehicle_class as enum ('limousine', 'familyVan', 'van16', 'minibus', 'bus');
+create type review_status as enum ('pending', 'approved', 'rejected');
+create type request_status as enum ('open', 'booked', 'cancelled');
+create type offer_status as enum ('pending', 'accepted', 'rejected');
+
+create table settings (
+  id boolean primary key default true check (id),
+  commission_percent numeric not null default 12
+);
+insert into settings default values;
+
+create table profiles (
+  id uuid primary key references auth.users on delete cascade,
+  role user_role not null,
+  name text not null,
+  phone text not null,
+  company_name text,
+  created_at timestamptz not null default now()
+);
+
+create table vehicles (
+  id uuid primary key default gen_random_uuid(),
+  driver_id uuid not null references profiles on delete cascade,
+  class vehicle_class not null,
+  model text not null,
+  plate text not null,
+  year int not null check (year between 1990 and 2100),
+  license_expires date not null,
+  license_photo text,              -- Pfad im Speicher (Foto der Lizenz)
+  review review_status not null default 'pending',
+  reject_reason text,
+  created_at timestamptz not null default now()
+);
+
+-- Fahrzeug darf arbeiten: freigegeben und Lizenz nicht abgelaufen.
+create function vehicle_can_work(v vehicles) returns boolean
+language sql stable as $$
+  select v.review = 'approved' and v.license_expires >= current_date
+$$;
+
+-- Neue Lizenz: zurück in die Prüfung.
+create function on_license_change() returns trigger
+language plpgsql as $$
+begin
+  if new.license_expires is distinct from old.license_expires
+     or new.license_photo is distinct from old.license_photo then
+    new.review := 'pending';
+    new.reject_reason := null;
+  end if;
+  return new;
+end $$;
+create trigger vehicles_license_change before update on vehicles
+  for each row execute function on_license_change();
+
+create table requests (
+  id uuid primary key default gen_random_uuid(),
+  customer_id uuid not null references profiles on delete cascade,
+  city text not null,
+  from_place text not null,
+  to_place text not null,
+  pickup_at timestamptz not null,
+  passengers int not null check (passengers > 0),
+  class vehicle_class not null,
+  notes text not null default '',
+  status request_status not null default 'open',
+  created_at timestamptz not null default now()
+);
+
+create table offers (
+  id uuid primary key default gen_random_uuid(),
+  request_id uuid not null references requests on delete cascade,
+  driver_id uuid not null references profiles on delete cascade,
+  vehicle_id uuid not null references vehicles on delete cascade,
+  driver_price int not null check (driver_price > 0),
+  commission_percent numeric not null,
+  customer_price int not null,
+  status offer_status not null default 'pending',
+  created_at timestamptz not null default now(),
+  unique (request_id, driver_id)
+);
+
+-- Provision beim Anlegen festschreiben; nur gültige Fahrzeuge.
+create function on_offer_insert() returns trigger
+language plpgsql security definer as $$
+declare v vehicles; pct numeric;
+begin
+  select * into v from vehicles where id = new.vehicle_id;
+  if v.driver_id <> new.driver_id or not vehicle_can_work(v) then
+    raise exception 'vehicle not allowed';
+  end if;
+  select commission_percent into pct from settings;
+  new.commission_percent := pct;
+  new.customer_price := round(new.driver_price * (100 + pct) / 100);
+  new.status := 'pending';
+  return new;
+end $$;
+create trigger offers_insert before insert on offers
+  for each row execute function on_offer_insert();
+
+create table ratings (
+  id uuid primary key default gen_random_uuid(),
+  request_id uuid not null unique references requests on delete cascade,
+  driver_id uuid not null references profiles on delete cascade,
+  customer_id uuid not null references profiles on delete cascade,
+  stars int not null check (stars between 1 and 5),
+  comment text,
+  created_at timestamptz not null default now()
+);
+
+create view driver_ratings as
+  select driver_id, avg(stars)::numeric(3,2) as average, count(*) as count
+  from ratings group by driver_id;
+
+-- Angebot annehmen: eines angenommen, die anderen abgelehnt, Anfrage gebucht.
+create function accept_offer(offer_id uuid) returns void
+language plpgsql security definer as $$
+declare o offers;
+begin
+  select * into o from offers where id = offer_id;
+  if not exists (
+    select 1 from requests
+    where id = o.request_id and customer_id = auth.uid() and status = 'open'
+  ) then
+    raise exception 'not allowed';
+  end if;
+  update offers set status = case when id = offer_id then 'accepted'::offer_status
+                                  else 'rejected'::offer_status end
+    where request_id = o.request_id;
+  update requests set status = 'booked' where id = o.request_id;
+end $$;
+
+-- Zugriffsregeln
+create function my_role() returns user_role
+language sql stable security definer as $$
+  select role from profiles where id = auth.uid()
+$$;
+
+alter table profiles enable row level security;
+alter table vehicles enable row level security;
+alter table requests enable row level security;
+alter table offers enable row level security;
+alter table ratings enable row level security;
+alter table settings enable row level security;
+
+create policy "settings lesen" on settings for select using (true);
+
+create policy "eigenes Profil" on profiles for all
+  using (id = auth.uid()) with check (id = auth.uid() and role <> 'admin');
+create policy "Profile lesen" on profiles for select using (auth.uid() is not null);
+
+create policy "Fahrer: eigene Fahrzeuge lesen" on vehicles for select
+  using (driver_id = auth.uid() or my_role() = 'admin');
+create policy "Fahrer: Fahrzeug anlegen" on vehicles for insert
+  with check (driver_id = auth.uid() and review = 'pending');
+create policy "Fahrer: Lizenz erneuern" on vehicles for update
+  using (driver_id = auth.uid()) with check (driver_id = auth.uid());
+create policy "Verwaltung: prüfen" on vehicles for update
+  using (my_role() = 'admin');
+
+create policy "Agentur: eigene Anfragen" on requests for all
+  using (customer_id = auth.uid()) with check (customer_id = auth.uid());
+create policy "Fahrer: offene Anfragen lesen" on requests for select
+  using (my_role() = 'driver' and status = 'open'
+         or exists (select 1 from offers where request_id = requests.id
+                    and driver_id = auth.uid())
+         or my_role() = 'admin');
+
+create policy "Fahrer: Angebot senden" on offers for insert
+  with check (driver_id = auth.uid());
+create policy "Angebote lesen" on offers for select
+  using (driver_id = auth.uid()
+         or exists (select 1 from requests where id = offers.request_id
+                    and customer_id = auth.uid())
+         or my_role() = 'admin');
+
+create policy "Bewertungen lesen" on ratings for select using (true);
+create policy "Agentur bewertet" on ratings for insert
+  with check (customer_id = auth.uid());

@@ -1,0 +1,385 @@
+import '../data/city.dart';
+import '../data/vehicle_type.dart';
+import '../models/app_user.dart';
+import '../models/offer.dart';
+import '../models/trip_request.dart';
+import '../models/vehicle.dart';
+import 'backend.dart';
+
+/// Daten nur im Speicher des Handys, mit Beispieldaten zum Ausprobieren.
+/// Nach dem Schließen der App ist alles wieder wie am Anfang.
+class MemoryBackend extends Backend {
+  MemoryBackend({DateTime Function()? clock, bool withDemoData = true})
+    : _clock = clock ?? DateTime.now {
+    if (withDemoData) _seed();
+  }
+
+  final DateTime Function() _clock;
+  AppUser? _user;
+  int _nextId = 1;
+
+  final _users = <String, AppUser>{};
+  final _vehicles = <Vehicle>[];
+  final _requests = <TripRequest>[];
+  final _offers = <Offer>[];
+
+  /// Bewertungen je Fahrer (Sterne 1 bis 5).
+  final _ratings = <String, List<int>>{};
+
+  String _id() => 'm${_nextId++}';
+
+  @override
+  AppUser? get currentUser => _user;
+
+  @override
+  DateTime today() => _clock();
+
+  AppUser get _me {
+    final user = _user;
+    if (user == null) throw StateError('Nicht angemeldet');
+    return user;
+  }
+
+  @override
+  Future<AppUser> signIn({
+    required UserRole role,
+    required String name,
+    required String phone,
+    String? companyName,
+  }) async {
+    final existing = _users.values.where(
+      (u) => u.phone == phone && u.role == role,
+    );
+    _user = existing.isNotEmpty
+        ? existing.first
+        : AppUser(
+            id: _id(),
+            role: role,
+            name: name,
+            phone: phone,
+            companyName: companyName,
+          );
+    _users[_user!.id] = _user!;
+    if (role == UserRole.customer) _adoptDemoRequests(_user!);
+    notifyListeners();
+    return _user!;
+  }
+
+  /// Zum Ausprobieren: Die erste Reiseagentur, die sich anmeldet,
+  /// übernimmt die Beispiel-Anfrage mit ihren Angeboten.
+  void _adoptDemoRequests(AppUser user) {
+    for (var i = 0; i < _requests.length; i++) {
+      final r = _requests[i];
+      if (r.customerId != 'demo-agency') continue;
+      _requests[i] = TripRequest(
+        id: r.id,
+        customerId: user.id,
+        customerName: user.displayName,
+        city: r.city,
+        from: r.from,
+        to: r.to,
+        pickupAt: r.pickupAt,
+        passengers: r.passengers,
+        vehicleType: r.vehicleType,
+        status: r.status,
+        createdAt: r.createdAt,
+        notes: r.notes,
+      );
+    }
+  }
+
+  @override
+  Future<void> signOut() async {
+    _user = null;
+    notifyListeners();
+  }
+
+  @override
+  Future<List<Vehicle>> myVehicles() async =>
+      _vehicles.where((v) => v.driverId == _me.id).toList();
+
+  @override
+  Future<void> addVehicle({
+    required VehicleType type,
+    required String model,
+    required String plate,
+    required int year,
+    required DateTime licenseExpires,
+  }) async {
+    _vehicles.add(
+      Vehicle(
+        id: _id(),
+        driverId: _me.id,
+        type: type,
+        model: model,
+        plate: plate,
+        year: year,
+        licenseExpires: licenseExpires,
+        review: ReviewStatus.pending,
+      ),
+    );
+    notifyListeners();
+  }
+
+  @override
+  Future<void> renewLicense(String vehicleId, DateTime licenseExpires) async {
+    _replaceVehicle(
+      vehicleId,
+      (v) => v.copyWith(
+        licenseExpires: licenseExpires,
+        review: ReviewStatus.pending,
+      ),
+    );
+  }
+
+  @override
+  Future<List<Vehicle>> vehiclesToReview() async =>
+      _vehicles.where((v) => v.review == ReviewStatus.pending).toList();
+
+  @override
+  Future<String> driverName(String driverId) async =>
+      _users[driverId]?.name ?? '';
+
+  @override
+  Future<void> reviewVehicle(
+    String vehicleId, {
+    required bool approve,
+    String? reason,
+  }) async {
+    _replaceVehicle(
+      vehicleId,
+      (v) => v.copyWith(
+        review: approve ? ReviewStatus.approved : ReviewStatus.rejected,
+        rejectReason: approve ? null : reason,
+      ),
+    );
+  }
+
+  void _replaceVehicle(String id, Vehicle Function(Vehicle) change) {
+    final i = _vehicles.indexWhere((v) => v.id == id);
+    if (i < 0) return;
+    _vehicles[i] = change(_vehicles[i]);
+    notifyListeners();
+  }
+
+  @override
+  Future<void> createRequest({
+    required City city,
+    required String from,
+    required String to,
+    required DateTime pickupAt,
+    required int passengers,
+    required VehicleType vehicleType,
+    String notes = '',
+  }) async {
+    _requests.add(
+      TripRequest(
+        id: _id(),
+        customerId: _me.id,
+        customerName: _me.displayName,
+        city: city,
+        from: from,
+        to: to,
+        pickupAt: pickupAt,
+        passengers: passengers,
+        vehicleType: vehicleType,
+        status: RequestStatus.open,
+        createdAt: _clock(),
+        notes: notes,
+      ),
+    );
+    notifyListeners();
+  }
+
+  @override
+  Future<List<TripRequest>> myRequests() async {
+    final list = _requests.where((r) => r.customerId == _me.id).toList();
+    list.sort((a, b) => b.createdAt.compareTo(a.createdAt));
+    return list;
+  }
+
+  @override
+  Future<List<Offer>> offersFor(String requestId) async {
+    final list = _offers.where((o) => o.requestId == requestId).toList();
+    list.sort((a, b) => a.driverPrice.compareTo(b.driverPrice));
+    return list;
+  }
+
+  @override
+  Future<void> acceptOffer(String offerId) async {
+    final offer = _offers.firstWhere((o) => o.id == offerId);
+    for (var i = 0; i < _offers.length; i++) {
+      final o = _offers[i];
+      if (o.requestId != offer.requestId) continue;
+      _offers[i] = o.copyWith(
+        status: o.id == offerId ? OfferStatus.accepted : OfferStatus.rejected,
+      );
+    }
+    final r = _requests.indexWhere((r) => r.id == offer.requestId);
+    _requests[r] = _requests[r].copyWith(status: RequestStatus.booked);
+    notifyListeners();
+  }
+
+  @override
+  Future<List<TripRequest>> openRequestsForDriver() async {
+    final now = _clock();
+    final usable = _vehicles.where(
+      (v) => v.driverId == _me.id && v.canWork(now),
+    );
+    return _requests
+        .where(
+          (r) =>
+              r.status == RequestStatus.open &&
+              usable.any((v) => fitsRequest(v, r)) &&
+              !_offers.any((o) => o.requestId == r.id && o.driverId == _me.id),
+        )
+        .toList();
+  }
+
+  /// Fahrzeug passt, wenn es die gewünschte Klasse hat.
+  static bool fitsRequest(Vehicle v, TripRequest r) => v.type == r.vehicleType;
+
+  @override
+  Future<void> sendOffer({
+    required String requestId,
+    required String vehicleId,
+    required int driverPrice,
+  }) async {
+    final vehicle = _vehicles.firstWhere((v) => v.id == vehicleId);
+    if (!vehicle.canWork(_clock())) {
+      throw StateError('Fahrzeug ist gesperrt oder nicht freigegeben');
+    }
+    final ratings = _ratings[_me.id] ?? const [];
+    _offers.add(
+      Offer(
+        id: _id(),
+        requestId: requestId,
+        driverId: _me.id,
+        driverName: _me.name,
+        vehicleId: vehicleId,
+        vehicleModel: vehicle.model,
+        vehicleYear: vehicle.year,
+        driverPrice: driverPrice,
+        status: OfferStatus.pending,
+        createdAt: _clock(),
+        ratingAverage: ratings.isEmpty
+            ? null
+            : ratings.reduce((a, b) => a + b) / ratings.length,
+        ratingCount: ratings.length,
+      ),
+    );
+    notifyListeners();
+  }
+
+  @override
+  Future<List<Offer>> myOffers() async =>
+      _offers.where((o) => o.driverId == _me.id).toList().reversed.toList();
+
+  @override
+  Future<TripRequest?> requestById(String id) async {
+    for (final r in _requests) {
+      if (r.id == id) return r;
+    }
+    return null;
+  }
+
+  /// Beispieldaten: zwei Fahrer mit Bewertungen, eine offene Anfrage
+  /// mit zwei Angeboten. So sieht man sofort, wie es aussehen wird.
+  void _seed() {
+    final now = _clock();
+    final day = DateTime(now.year, now.month, now.day);
+    const agency = AppUser(
+      id: 'demo-agency',
+      role: UserRole.customer,
+      name: 'مدحت',
+      phone: '01000000001',
+      companyName: 'نايل ترافل',
+    );
+    const ahmed = AppUser(
+      id: 'demo-ahmed',
+      role: UserRole.driver,
+      name: 'أحمد سيد',
+      phone: '01000000002',
+    );
+    const mahmoud = AppUser(
+      id: 'demo-mahmoud',
+      role: UserRole.driver,
+      name: 'محمود حسن',
+      phone: '01000000003',
+    );
+    for (final u in [agency, ahmed, mahmoud]) {
+      _users[u.id] = u;
+    }
+    _ratings[ahmed.id] = [5, 5, 4, 5];
+    _ratings[mahmoud.id] = [4, 3, 4];
+
+    Vehicle v(String id, AppUser d, String model, int year, int days) =>
+        Vehicle(
+          id: id,
+          driverId: d.id,
+          type: VehicleType.van16,
+          model: model,
+          plate: 'ق ص ن ${year % 1000}',
+          year: year,
+          licenseExpires: day.add(Duration(days: days)),
+          review: ReviewStatus.approved,
+        );
+    _vehicles.addAll([
+      v('demo-v1', ahmed, 'تويوتا هايس', 2021, 200),
+      v('demo-v2', mahmoud, 'مرسيدس سبرينتر', 2019, 90),
+    ]);
+
+    final request = TripRequest(
+      id: 'demo-r1',
+      customerId: agency.id,
+      customerName: agency.displayName,
+      city: City.luxor,
+      from: 'مطار الأقصر',
+      to: 'فندق سونستا',
+      pickupAt: day.add(const Duration(days: 2, hours: 9)),
+      passengers: 6,
+      vehicleType: VehicleType.van16,
+      status: RequestStatus.open,
+      createdAt: now,
+    );
+    _requests.add(request);
+    // Zweite offene Anfrage ohne Angebote, damit neue Fahrer etwas sehen.
+    for (final type in VehicleType.values) {
+      _requests.add(
+        TripRequest(
+          id: 'demo-r-${type.name}',
+          customerId: 'demo-other',
+          customerName: 'إيجيبت تورز',
+          city: City.luxor,
+          from: 'فندق ستيجنبرجر',
+          to: 'معبد الكرنك',
+          pickupAt: day.add(const Duration(days: 3, hours: 8)),
+          passengers: type.maxPassengers,
+          vehicleType: type,
+          status: RequestStatus.open,
+          createdAt: now,
+        ),
+      );
+    }
+
+    Offer o(String id, AppUser d, Vehicle veh, int price) => Offer(
+      id: id,
+      requestId: request.id,
+      driverId: d.id,
+      driverName: d.name,
+      vehicleId: veh.id,
+      vehicleModel: veh.model,
+      vehicleYear: veh.year,
+      driverPrice: price,
+      status: OfferStatus.pending,
+      createdAt: now,
+      ratingAverage:
+          _ratings[d.id]!.reduce((a, b) => a + b) / _ratings[d.id]!.length,
+      ratingCount: _ratings[d.id]!.length,
+    );
+    _offers.addAll([
+      o('demo-o1', ahmed, _vehicles[0], 900),
+      o('demo-o2', mahmoud, _vehicles[1], 800),
+    ]);
+  }
+}
