@@ -94,7 +94,6 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           SB: ${{ steps.sb.outputs.enabled }}
-          BEFORE: ${{ github.event.before }}
         run: |
           gh release download testversion -p release.json -O prev.json 2>/dev/null || echo '{}' > prev.json
           prev_commit=$(jq -r '.commit // empty' prev.json)
@@ -106,9 +105,12 @@ jobs:
              && git diff --quiet "$prev_commit" HEAD -- pubspec.yaml pubspec.lock android shorebird.yaml assets; then
             mode=patch
           fi
-          # Nichts an der App geändert (z. B. nur Doku): nichts verschicken.
-          if [ "$mode" = "patch" ] && [ -n "$BEFORE" ] && git cat-file -e "$BEFORE" 2>/dev/null \
-             && git diff --quiet "$BEFORE" HEAD -- lib assets; then
+          # Nichts an der App geändert seit dem letzten Release oder Patch:
+          # nichts verschicken.
+          gh release download testversion -p patch.json -O last_patch.json 2>/dev/null || echo '{}' > last_patch.json
+          base=$(jq -r '.commit // empty' last_patch.json)
+          if [ -z "$base" ] || ! git cat-file -e "$base" 2>/dev/null; then base="$prev_commit"; fi
+          if [ "$mode" = "patch" ] && git diff --quiet "$base" HEAD -- lib assets; then
             mode=none
           fi
           echo "mode=$mode" >> "$GITHUB_OUTPUT"
@@ -138,6 +140,8 @@ jobs:
           version=$(grep '^version:' pubspec.yaml | sed 's/version: *//; s/+.*//')
           shorebird patch android --release-version="$version+$B" -- \
             --build-number="$B" --dart-define=BUILD_NUMBER="$B" $DEFINES
+          echo "{\"commit\": \"$(git rev-parse HEAD)\"}" > patch.json
+          GH_TOKEN=${{ github.token }} gh release upload testversion patch.json --clobber
 
       - name: Shorebird-Release bauen
         id: sbrelease
