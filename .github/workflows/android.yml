@@ -14,7 +14,7 @@ permissions:
 env:
   BUILD: ${{ github.run_number }}
   DEFINES: --dart-define=SUPABASE_URL=https://cxbkxskzzoqqeaqhfkpl.supabase.co --dart-define=SUPABASE_KEY=sb_publishable_QPotPyzg2sVGbf56MYXSAA_yaKh0f_Y
-  FLUTTER_VERSION: "3.50.3"
+  FLUTTER_VERSION: "3.50.2"
 
 jobs:
   build:
