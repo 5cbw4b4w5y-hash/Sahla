@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../app_scope.dart';
 import '../../models/trip_request.dart';
 import '../../widgets/async_view.dart';
+import '../../widgets/rate_trip.dart';
 import '../../widgets/request_summary.dart';
 import '../../widgets/sign_out_button.dart';
 import '../../widgets/status_chip.dart';
@@ -67,28 +68,36 @@ class _RequestCard extends StatelessWidget {
         ),
         child: Padding(
           padding: const EdgeInsets.all(16),
-          child: RequestSummary(
-            request,
-            trailing: switch (request.status) {
-              RequestStatus.booked => const StatusChip(
-                'تم الحجز',
-                tone: StatusTone.good,
-              ),
-              RequestStatus.cancelled => const StatusChip(
-                'ملغي',
-                tone: StatusTone.bad,
-              ),
-              RequestStatus.open => FutureBuilder(
-                future: backend.offersFor(request.id),
-                builder: (context, snap) {
-                  final n = snap.data?.length ?? 0;
-                  return StatusChip(
-                    n == 0 ? 'في انتظار العروض' : 'عروض: $n',
-                    tone: n == 0 ? StatusTone.wait : StatusTone.neutral,
-                  );
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              RequestSummary(
+                request,
+                trailing: switch (request.status) {
+                  RequestStatus.booked => const StatusChip(
+                    'تم الحجز',
+                    tone: StatusTone.good,
+                  ),
+                  RequestStatus.cancelled => const StatusChip(
+                    'ملغي',
+                    tone: StatusTone.bad,
+                  ),
+                  RequestStatus.open => FutureBuilder(
+                    future: backend.offersFor(request.id),
+                    builder: (context, snap) {
+                      final n = snap.data?.length ?? 0;
+                      return StatusChip(
+                        n == 0 ? 'في انتظار العروض' : 'عروض: $n',
+                        tone: n == 0 ? StatusTone.wait : StatusTone.neutral,
+                      );
+                    },
+                  ),
                 },
               ),
-            },
+              if (request.status == RequestStatus.booked &&
+                  !request.pickupAt.isAfter(backend.today()))
+                RateTrip(requestId: request.id),
+            ],
           ),
         ),
       ),

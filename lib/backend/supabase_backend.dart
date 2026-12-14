@@ -25,7 +25,71 @@ class SupabaseBackend extends Backend {
     final row = await _db.from('profiles').select().eq('id', uid).maybeSingle();
     if (row != null) {
       _user = _profile(row);
+      _listen();
       notifyListeners();
+    }
+  }
+
+  RealtimeChannel? _channel;
+
+  /// Live-Hinweise, solange die App offen ist. Die Datenbank schickt nur,
+  /// was dieser Nutzer laut Zugriffsregeln sehen darf.
+  void _listen() {
+    _channel?.unsubscribe();
+    final user = _user;
+    if (user == null) return;
+    final ch = _db.channel('live-${user.id}');
+    switch (user.role) {
+      case UserRole.customer:
+        ch.onPostgresChanges(
+          event: PostgresChangeEvent.insert,
+          schema: 'public',
+          table: 'offers',
+          callback: (_) => notice('وصل عرض جديد على طلبك'),
+        );
+      case UserRole.driver:
+        ch
+          ..onPostgresChanges(
+            event: PostgresChangeEvent.insert,
+            schema: 'public',
+            table: 'requests',
+            callback: (p) => _newRequest(p.newRecord),
+          )
+          ..onPostgresChanges(
+            event: PostgresChangeEvent.update,
+            schema: 'public',
+            table: 'offers',
+            filter: PostgresChangeFilter(
+              type: PostgresChangeFilterType.eq,
+              column: 'driver_id',
+              value: user.id,
+            ),
+            callback: (p) {
+              final status = p.newRecord['status'];
+              if (status == 'accepted') notice('تم قبول عرضك');
+              if (status == 'rejected') notifyListeners();
+            },
+          );
+      case UserRole.admin:
+        ch.onPostgresChanges(
+          event: PostgresChangeEvent.all,
+          schema: 'public',
+          table: 'vehicles',
+          callback: (p) {
+            if (p.newRecord['review'] == 'pending') {
+              notice('سيارة جديدة تحتاج مراجعة');
+            }
+          },
+        );
+    }
+    _channel = ch..subscribe();
+  }
+
+  Future<void> _newRequest(Map<String, dynamic> r) async {
+    final now = today();
+    final mine = await myVehicles();
+    if (mine.any((v) => v.canWork(now) && v.type.name == r['class'])) {
+      notice('طلب جديد يناسب سيارتك');
     }
   }
 
@@ -72,12 +136,15 @@ class SupabaseBackend extends Backend {
       });
     }
     _user = _profile(row);
+    _listen();
     notifyListeners();
     return _user!;
   }
 
   @override
   Future<void> signOut() async {
+    await _channel?.unsubscribe();
+    _channel = null;
     await _db.auth.signOut();
     _user = null;
     notifyListeners();
@@ -360,5 +427,39 @@ class SupabaseBackend extends Backend {
         .eq('id', id)
         .maybeSingle();
     return row == null ? null : _request(row);
+  }
+
+  @override
+  Future<int?> myRatingFor(String requestId) async {
+    final row = await _db
+        .from('ratings')
+        .select('stars')
+        .eq('request_id', requestId)
+        .maybeSingle();
+    return row?['stars'] as int?;
+  }
+
+  @override
+  Future<void> rateTrip(String requestId, int stars) async {
+    // Fahrer und Prüfung (gebucht, Abholzeit vorbei) bestimmt die Datenbank.
+    await _db.rpc<void>(
+      'rate_trip',
+      params: {'p_request': requestId, 'p_stars': stars},
+    );
+    notifyListeners();
+  }
+
+  @override
+  Future<({double? average, int count})> myDriverRating() async {
+    final row = await _db
+        .from('driver_ratings')
+        .select()
+        .eq('driver_id', _uid)
+        .maybeSingle();
+    if (row == null) return (average: null, count: 0);
+    return (
+      average: double.parse(row['average'].toString()),
+      count: row['count'] as int,
+    );
   }
 }

@@ -26,6 +26,9 @@ class MemoryBackend extends Backend {
   /// Bewertungen je Fahrer (Sterne 1 bis 5).
   final _ratings = <String, List<int>>{};
 
+  /// Bewertung je Anfrage (Sterne).
+  final _tripRatings = <String, int>{};
+
   String _id() => 'm${_nextId++}';
 
   @override
@@ -284,6 +287,39 @@ class MemoryBackend extends Backend {
     return null;
   }
 
+  @override
+  Future<int?> myRatingFor(String requestId) async => _tripRatings[requestId];
+
+  @override
+  Future<void> rateTrip(String requestId, int stars) async {
+    if (stars < 1 || stars > 5) throw ArgumentError.value(stars, 'stars');
+    final r = await requestById(requestId);
+    if (r == null ||
+        r.customerId != _me.id ||
+        r.status != RequestStatus.booked ||
+        r.pickupAt.isAfter(_clock())) {
+      throw StateError('Diese Fahrt kann noch nicht bewertet werden');
+    }
+    if (_tripRatings.containsKey(requestId)) {
+      throw StateError('Schon bewertet');
+    }
+    final offer = _offers.firstWhere(
+      (o) => o.requestId == requestId && o.status == OfferStatus.accepted,
+    );
+    _tripRatings[requestId] = stars;
+    _ratings.putIfAbsent(offer.driverId, () => []).add(stars);
+    notifyListeners();
+  }
+
+  @override
+  Future<({double? average, int count})> myDriverRating() async {
+    final list = _ratings[_me.id] ?? const <int>[];
+    return (
+      average: list.isEmpty ? null : list.reduce((a, b) => a + b) / list.length,
+      count: list.length,
+    );
+  }
+
   /// Beispieldaten: zwei Fahrer mit Bewertungen, eine offene Anfrage
   /// mit zwei Angeboten. So sieht man sofort, wie es aussehen wird.
   void _seed() {
@@ -362,9 +398,15 @@ class MemoryBackend extends Backend {
       );
     }
 
-    Offer o(String id, AppUser d, Vehicle veh, int price) => Offer(
+    Offer o(
+      String id,
+      AppUser d,
+      Vehicle veh,
+      int price, {
+      String? requestId,
+    }) => Offer(
       id: id,
-      requestId: request.id,
+      requestId: requestId ?? request.id,
       driverId: d.id,
       driverName: d.name,
       vehicleId: veh.id,
@@ -381,5 +423,31 @@ class MemoryBackend extends Backend {
       o('demo-o1', ahmed, _vehicles[0], 900),
       o('demo-o2', mahmoud, _vehicles[1], 800),
     ]);
+
+    // Fahrt von gestern, gebucht bei Ahmed: kann bewertet werden.
+    _requests.add(
+      TripRequest(
+        id: 'demo-r0',
+        customerId: agency.id,
+        customerName: agency.displayName,
+        city: City.luxor,
+        from: 'فندق ونتر بالاس',
+        to: 'وادي الملوك',
+        pickupAt: day.subtract(const Duration(hours: 16)),
+        passengers: 5,
+        vehicleType: VehicleType.van16,
+        status: RequestStatus.booked,
+        createdAt: now.subtract(const Duration(days: 3)),
+      ),
+    );
+    _offers.add(
+      o(
+        'demo-o0',
+        ahmed,
+        _vehicles[0],
+        1000,
+        requestId: 'demo-r0',
+      ).copyWith(status: OfferStatus.accepted),
+    );
   }
 }

@@ -165,6 +165,7 @@ String? validateNationalId(String? v) {
 final digitInput = <TextInputFormatter>[
   FilteringTextInputFormatter.allow(RegExp('[0-9\u0660-\u0669]')),
   TextInputFormatter.withFunction(
-    (oldValue, newValue) => newValue.copyWith(text: westernDigits(newValue.text)),
+    (oldValue, newValue) =>
+        newValue.copyWith(text: westernDigits(newValue.text)),
   ),
 ];

@@ -78,6 +78,18 @@ void main() {
     expect(offer.customerPrice, 1120);
     await b.acceptOffer(offer.id);
     expect((await b.myRequests()).single.status, RequestStatus.booked);
+
+    // Bewerten erst nach der Abholzeit, dann genau einmal.
+    await expectLater(b.rateTrip(request.id, 5), throwsStateError);
+    now = DateTime(2027, 1, 12, 18);
+    await b.rateTrip(request.id, 4);
+    expect(await b.myRatingFor(request.id), 4);
+    await expectLater(b.rateTrip(request.id, 5), throwsStateError);
+
+    await asDriver();
+    final mine = await b.myDriverRating();
+    expect(mine.average, 4);
+    expect(mine.count, 1);
   });
 
   test(

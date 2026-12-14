@@ -6,6 +6,7 @@ import '../../models/trip_request.dart';
 import '../../theme/app_colors.dart';
 import '../../widgets/async_view.dart';
 import '../../widgets/formatting.dart';
+import '../../widgets/rate_trip.dart';
 import '../../widgets/request_summary.dart';
 import '../../widgets/status_chip.dart';
 
@@ -116,7 +117,7 @@ class _OfferCard extends StatelessWidget {
             const SizedBox(height: 4),
             Row(
               children: [
-                const Icon(Icons.star, size: 20, color: Color(0xFFE0A800)),
+                const Icon(Icons.star, size: 20, color: starColor),
                 const SizedBox(width: 4),
                 Text(
                   rating == null

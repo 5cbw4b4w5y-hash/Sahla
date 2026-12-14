@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:material_ui/material_ui.dart';
 import 'package:url_launcher/url_launcher.dart';
 
@@ -27,10 +29,17 @@ class SiyahaApp extends StatefulWidget {
 class _SiyahaAppState extends State<SiyahaApp> {
   late final Backend _backend = widget.backend ?? MemoryBackend();
   final _navigator = GlobalKey<NavigatorState>();
+  final _messenger = GlobalKey<ScaffoldMessengerState>();
+  StreamSubscription<String>? _notices;
 
   @override
   void initState() {
     super.initState();
+    _notices = _backend.notices.listen(
+      (text) => _messenger.currentState?.showSnackBar(
+        SnackBar(content: Text(text), duration: const Duration(seconds: 5)),
+      ),
+    );
     WidgetsBinding.instance.addPostFrameCallback((_) => _checkForUpdate());
   }
 
@@ -66,6 +75,12 @@ class _SiyahaAppState extends State<SiyahaApp> {
   }
 
   @override
+  void dispose() {
+    _notices?.cancel();
+    super.dispose();
+  }
+
+  @override
   Widget build(BuildContext context) {
     return AppScope(backend: _backend, child: _app());
   }
@@ -73,6 +88,7 @@ class _SiyahaAppState extends State<SiyahaApp> {
   Widget _app() {
     return MaterialApp(
       navigatorKey: _navigator,
+      scaffoldMessengerKey: _messenger,
       title: 'سياحة',
       debugShowCheckedModeBanner: false,
       theme: buildAppTheme(),

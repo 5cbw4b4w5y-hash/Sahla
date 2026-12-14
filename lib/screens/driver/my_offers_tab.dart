@@ -4,6 +4,7 @@ import '../../app_scope.dart';
 import '../../models/offer.dart';
 import '../../widgets/async_view.dart';
 import '../../widgets/formatting.dart';
+import '../../widgets/rate_trip.dart';
 import '../../widgets/request_summary.dart';
 import '../../widgets/status_chip.dart';
 
@@ -16,12 +17,11 @@ class MyOffersTab extends StatelessWidget {
     return AsyncView<List<Offer>>(
       load: backend.myOffers,
       builder: (context, offers) {
-        if (offers.isEmpty) {
-          return const EmptyNote('لم ترسل أي عرض بعد.');
-        }
         return ListView(
           padding: const EdgeInsets.all(16),
           children: [
+            const _MyRating(),
+            if (offers.isEmpty) const EmptyNote('لم ترسل أي عرض بعد.'),
             for (final o in offers)
               Card(
                 child: Padding(
@@ -59,6 +59,38 @@ class MyOffersTab extends StatelessWidget {
                 ),
               ),
           ],
+        );
+      },
+    );
+  }
+}
+
+/// Eigene Bewertung des Fahrers, oben über den Angeboten.
+class _MyRating extends StatelessWidget {
+  const _MyRating();
+
+  @override
+  Widget build(BuildContext context) {
+    return FutureBuilder(
+      future: AppScope.of(context).myDriverRating(),
+      builder: (context, snap) {
+        final r = snap.data;
+        if (r == null) return const SizedBox.shrink();
+        return Padding(
+          padding: const EdgeInsets.fromLTRB(4, 0, 4, 12),
+          child: Row(
+            children: [
+              const Icon(Icons.star, color: starColor),
+              const SizedBox(width: 6),
+              Text(
+                r.average == null
+                    ? 'لا توجد تقييمات بعد'
+                    : 'تقييمك ${r.average!.toStringAsFixed(1)} '
+                          '(${r.count} تقييم)',
+                style: Theme.of(context).textTheme.titleMedium,
+              ),
+            ],
+          ),
         );
       },
     );

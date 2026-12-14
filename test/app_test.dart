@@ -45,6 +45,19 @@ void main() {
     expect(find.text('1.008 جنيه'), findsOneWidget);
   });
 
+  testWidgets('Agentur bewertet eine vergangene Fahrt mit einem Tippen', (
+    tester,
+  ) async {
+    await tester.pumpWidget(const SiyahaApp());
+    await signIn(tester, const Key('customerButton'), '01012345678');
+
+    await tester.scrollUntilVisible(find.text('كيف كانت الرحلة؟'), 200);
+    await tester.tap(find.byKey(const Key('star-4')));
+    await tester.pumpAndSettle();
+    expect(find.text('تقييمك للرحلة'), findsOneWidget);
+    expect(find.byIcon(Icons.star), findsNWidgets(4));
+  });
+
   testWidgets('Falsche Handynummer wird abgelehnt', (tester) async {
     await tester.pumpWidget(const SiyahaApp());
     await tester.tap(find.byKey(const Key('providerButton')));

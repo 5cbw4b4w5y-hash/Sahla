@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/foundation.dart';
 
 import '../data/city.dart';
@@ -12,6 +14,24 @@ import '../models/vehicle.dart';
 /// später kommt eine Supabase-Version mit denselben Funktionen.
 abstract class Backend extends ChangeNotifier {
   AppUser? get currentUser;
+
+  final _notices = StreamController<String>.broadcast();
+
+  /// Kurze Hinweise, wenn bei anderen etwas passiert, das mich betrifft:
+  /// neues Angebot, neue Anfrage, Angebot angenommen.
+  Stream<String> get notices => _notices.stream;
+
+  @protected
+  void notice(String text) {
+    if (!_notices.isClosed) _notices.add(text);
+    notifyListeners();
+  }
+
+  @override
+  void dispose() {
+    _notices.close();
+    super.dispose();
+  }
 
   /// Heutiges Datum; in Tests austauschbar.
   DateTime today();
@@ -75,4 +95,14 @@ abstract class Backend extends ChangeNotifier {
   });
   Future<List<Offer>> myOffers();
   Future<TripRequest?> requestById(String id);
+
+  // Bewertungen
+  /// Sterne, die ich als Agentur für diese Fahrt gegeben habe, sonst null.
+  Future<int?> myRatingFor(String requestId);
+
+  /// Gebuchte Fahrt nach der Abholzeit bewerten, 1 bis 5 Sterne, nur einmal.
+  Future<void> rateTrip(String requestId, int stars);
+
+  /// Durchschnitt und Anzahl meiner Bewertungen als Fahrer.
+  Future<({double? average, int count})> myDriverRating();
 }
