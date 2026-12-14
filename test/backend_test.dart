@@ -5,6 +5,7 @@ import 'package:sahla/backend/memory_backend.dart';
 import 'package:sahla/data/city.dart';
 import 'package:sahla/data/vehicle_type.dart';
 import 'package:sahla/models/app_user.dart';
+import 'package:sahla/models/chauffeur.dart';
 import 'package:sahla/models/offer.dart';
 import 'package:sahla/models/payment.dart';
 import 'package:sahla/models/trip_request.dart';
@@ -61,8 +62,20 @@ void main() {
     await asDriver();
     expect(await b.openRequestsForDriver(), isEmpty);
 
+    // Fahrer fährt selbst, braucht aber einen geprüften Berufsführerschein.
+    await b.addChauffeur(
+      name: 'أحمد',
+      phone: '01000000010',
+      grade: LicenseGrade.third,
+      licenseExpires: DateTime(2028, 1, 1),
+      licensePhoto: Uint8List.fromList([1]),
+      isSelf: true,
+    );
+    final self = (await b.myChauffeurs()).single;
+
     await asAdmin();
     await b.reviewVehicle(vehicle.id, approve: true);
+    await b.reviewChauffeur(self.id, approve: true);
 
     await asDriver();
     final open = await b.openRequestsForDriver();
@@ -70,6 +83,7 @@ void main() {
     await b.sendOffer(
       requestId: open.single.id,
       vehicleId: vehicle.id,
+      chauffeurId: self.id,
       driverPrice: 1000,
     );
     // Nach dem Angebot verschwindet die Anfrage aus „الطلبات“.
@@ -142,7 +156,12 @@ void main() {
       now = DateTime(2027, 1, 16, 8);
       expect((await b.myVehicles()).single.stateOn(now), VehicleState.frozen);
       expect(
-        () => b.sendOffer(requestId: 'x', vehicleId: id, driverPrice: 500),
+        () => b.sendOffer(
+          requestId: 'x',
+          vehicleId: id,
+          chauffeurId: 'y',
+          driverPrice: 500,
+        ),
         throwsStateError,
       );
 
@@ -205,6 +224,46 @@ void main() {
       final renewed = (await b.myVehicles()).single;
       expect(renewed.stateOn(now), VehicleState.pending);
       expect(await b.licensePhotoOf(renewed), [4, 5]);
+    },
+  );
+
+  test('Führerscheinstufe passt zur Fahrzeugklasse', () {
+    expect(LicenseGrade.private.allows(VehicleType.limousine), isFalse);
+    expect(LicenseGrade.third.allows(VehicleType.van16), isTrue);
+    expect(LicenseGrade.third.allows(VehicleType.minibus), isFalse);
+    expect(LicenseGrade.second.allows(VehicleType.minibus), isTrue);
+    expect(LicenseGrade.second.allows(VehicleType.bus), isFalse);
+    expect(LicenseGrade.first.allows(VehicleType.bus), isTrue);
+  });
+
+  test(
+    'Fahrer mit falscher Stufe oder abgelaufenem Führerschein darf nicht',
+    () async {
+      await asDriver();
+      await b.addVehicle(
+        type: VehicleType.minibus,
+        model: 'تويوتا كوستر',
+        plate: '55',
+        year: 2023,
+        licenseExpires: DateTime(2028, 1, 1),
+      );
+      await b.addChauffeur(
+        name: 'سامي',
+        phone: '01000000020',
+        grade: LicenseGrade.third,
+        licenseExpires: DateTime(2027, 2, 1),
+        licensePhoto: Uint8List.fromList([1]),
+      );
+      final v = (await b.myVehicles()).single;
+      final c = (await b.myChauffeurs()).single;
+      await asAdmin();
+      await b.reviewVehicle(v.id, approve: true);
+      await b.reviewChauffeur(c.id, approve: true);
+      await asDriver();
+      final c2 = (await b.myChauffeurs()).single;
+      expect(c2.canDrive(VehicleType.minibus, now), isFalse); // Stufe 3
+      expect(c2.canDrive(VehicleType.van16, now), isTrue);
+      expect(c2.canDrive(VehicleType.van16, DateTime(2027, 2, 2)), isFalse);
     },
   );
 }

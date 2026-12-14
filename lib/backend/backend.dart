@@ -5,6 +5,7 @@ import 'package:flutter/foundation.dart';
 import '../data/city.dart';
 import '../data/vehicle_type.dart';
 import '../models/app_user.dart';
+import '../models/chauffeur.dart';
 import '../models/offer.dart';
 import '../models/payment.dart';
 import '../models/trip_request.dart';
@@ -107,6 +108,7 @@ abstract class Backend extends ChangeNotifier {
   Future<void> sendOffer({
     required String requestId,
     required String vehicleId,
+    required String chauffeurId,
     required int driverPrice,
   });
   Future<List<Offer>> myOffers();
@@ -140,4 +142,35 @@ abstract class Backend extends ChangeNotifier {
   Future<List<Payment>> openPayments();
   Future<void> confirmPayment(String requestId);
   Future<void> markPaidOut(String requestId);
+
+  // Fahrer (Personen) eines Anbieters
+  Future<List<Chauffeur>> myChauffeurs();
+
+  /// Fahrer anlegen; [isSelf]: der Anbieter fährt selbst.
+  Future<void> addChauffeur({
+    required String name,
+    required String phone,
+    required LicenseGrade grade,
+    required DateTime licenseExpires,
+    required Uint8List licensePhoto,
+    bool isSelf = false,
+  });
+
+  /// Neuer Führerschein: zurück in die Prüfung.
+  Future<void> renewChauffeurLicense(
+    String chauffeurId, {
+    required LicenseGrade grade,
+    required DateTime licenseExpires,
+    required Uint8List licensePhoto,
+  });
+
+  Future<Uint8List?> chauffeurPhotoOf(Chauffeur chauffeur);
+
+  /// Verwaltung
+  Future<List<Chauffeur>> chauffeursToReview();
+  Future<void> reviewChauffeur(
+    String chauffeurId, {
+    required bool approve,
+    String? reason,
+  });
 }

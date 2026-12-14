@@ -5,6 +5,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import '../data/city.dart';
 import '../data/vehicle_type.dart';
 import '../models/app_user.dart';
+import '../models/chauffeur.dart';
 import '../models/offer.dart';
 import '../models/payment.dart';
 import '../models/trip_request.dart';
@@ -480,6 +481,7 @@ class SupabaseBackend extends Backend {
   Future<void> sendOffer({
     required String requestId,
     required String vehicleId,
+    required String chauffeurId,
     required int driverPrice,
   }) async {
     // Provision und Endpreis setzt die Datenbank selbst.
@@ -487,6 +489,7 @@ class SupabaseBackend extends Backend {
       'request_id': requestId,
       'driver_id': _uid,
       'vehicle_id': vehicleId,
+      'chauffeur_id': chauffeurId,
       'driver_price': driverPrice,
       'commission_percent': 0,
       'customer_price': 0,
@@ -646,6 +649,109 @@ class SupabaseBackend extends Backend {
   @override
   Future<void> markPaidOut(String requestId) async {
     await _db.rpc<void>('mark_paid_out', params: {'p_request': requestId});
+    notifyListeners();
+  }
+
+  static Chauffeur _chauffeur(Map<String, dynamic> r) => Chauffeur(
+    id: r['id'] as String,
+    providerId: r['provider_id'] as String,
+    name: r['name'] as String,
+    phone: r['phone'] as String,
+    grade: LicenseGrade.fromName(r['license_grade'] as String),
+    licenseExpires: _date(r['license_expires']),
+    review: ReviewStatus.values.byName(r['review'] as String),
+    isSelf: r['is_self'] as bool? ?? false,
+    licensePhoto: r['license_photo'] as String?,
+    rejectReason: r['reject_reason'] as String?,
+  );
+
+  @override
+  Future<List<Chauffeur>> myChauffeurs() async {
+    final rows = await _db
+        .from('chauffeurs')
+        .select()
+        .eq('provider_id', _uid)
+        .order('created_at');
+    return rows.map(_chauffeur).toList();
+  }
+
+  @override
+  Future<void> addChauffeur({
+    required String name,
+    required String phone,
+    required LicenseGrade grade,
+    required DateTime licenseExpires,
+    required Uint8List licensePhoto,
+    bool isSelf = false,
+  }) async {
+    final row = await _db
+        .from('chauffeurs')
+        .insert({
+          'provider_id': _uid,
+          'name': name,
+          'phone': phone,
+          'license_grade': grade.name,
+          'license_expires': _day(licenseExpires),
+          'is_self': isSelf,
+        })
+        .select('id')
+        .single();
+    final id = row['id'] as String;
+    final path = await _uploadPhoto('fahrer-$id', licensePhoto);
+    await _db.from('chauffeurs').update({'license_photo': path}).eq('id', id);
+    notifyListeners();
+  }
+
+  @override
+  Future<void> renewChauffeurLicense(
+    String chauffeurId, {
+    required LicenseGrade grade,
+    required DateTime licenseExpires,
+    required Uint8List licensePhoto,
+  }) async {
+    final path = await _uploadPhoto('fahrer-$chauffeurId', licensePhoto);
+    // Die Datenbank setzt den Fahrer dabei wieder auf „in Prüfung“.
+    await _db
+        .from('chauffeurs')
+        .update({
+          'license_grade': grade.name,
+          'license_expires': _day(licenseExpires),
+          'license_photo': path,
+        })
+        .eq('id', chauffeurId);
+    notifyListeners();
+  }
+
+  @override
+  Future<Uint8List?> chauffeurPhotoOf(Chauffeur chauffeur) async {
+    final path = chauffeur.licensePhoto;
+    if (path == null) return null;
+    return _db.storage.from('licenses').download(path);
+  }
+
+  @override
+  Future<List<Chauffeur>> chauffeursToReview() async {
+    final rows = await _db
+        .from('chauffeurs')
+        .select()
+        .eq('review', 'pending')
+        .order('created_at');
+    return rows.map(_chauffeur).toList();
+  }
+
+  @override
+  Future<void> reviewChauffeur(
+    String chauffeurId, {
+    required bool approve,
+    String? reason,
+  }) async {
+    await _db
+        .from('chauffeurs')
+        .update({
+          'review': approve ? 'approved' : 'rejected',
+          'reject_reason': approve ? null : reason,
+        })
+        .eq('id', chauffeurId);
     notifyListeners();
   }
 }

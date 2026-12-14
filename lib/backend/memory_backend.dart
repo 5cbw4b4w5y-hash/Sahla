@@ -3,6 +3,7 @@ import 'dart:typed_data';
 import '../data/city.dart';
 import '../data/vehicle_type.dart';
 import '../models/app_user.dart';
+import '../models/chauffeur.dart';
 import '../models/offer.dart';
 import '../models/payment.dart';
 import '../models/trip_request.dart';
@@ -298,11 +299,17 @@ class MemoryBackend extends Backend {
   Future<void> sendOffer({
     required String requestId,
     required String vehicleId,
+    required String chauffeurId,
     required int driverPrice,
   }) async {
     final vehicle = _vehicles.firstWhere((v) => v.id == vehicleId);
     if (!vehicle.canWork(_clock())) {
       throw StateError('Fahrzeug ist gesperrt oder nicht freigegeben');
+    }
+    final chauffeur = _chauffeurs.firstWhere((c) => c.id == chauffeurId);
+    if (chauffeur.providerId != _me.id ||
+        !chauffeur.canDrive(vehicle.type, _clock())) {
+      throw StateError('Fahrer darf dieses Fahrzeug nicht fahren');
     }
     final ratings = _ratings[_me.id] ?? const [];
     _offers.add(
@@ -441,6 +448,90 @@ class MemoryBackend extends Backend {
     }
     _payments[requestId] = p.copyWith(paidOut: true);
     notifyListeners();
+  }
+
+  final _chauffeurs = <Chauffeur>[];
+
+  @override
+  Future<List<Chauffeur>> myChauffeurs() async =>
+      _chauffeurs.where((c) => c.providerId == _me.id).toList();
+
+  @override
+  Future<void> addChauffeur({
+    required String name,
+    required String phone,
+    required LicenseGrade grade,
+    required DateTime licenseExpires,
+    required Uint8List licensePhoto,
+    bool isSelf = false,
+  }) async {
+    final id = _id();
+    _photos[id] = licensePhoto;
+    _chauffeurs.add(
+      Chauffeur(
+        id: id,
+        providerId: _me.id,
+        name: name,
+        phone: phone,
+        grade: grade,
+        licenseExpires: licenseExpires,
+        review: ReviewStatus.pending,
+        isSelf: isSelf,
+        licensePhoto: 'mem/$id',
+      ),
+    );
+    notifyListeners();
+  }
+
+  @override
+  Future<void> renewChauffeurLicense(
+    String chauffeurId, {
+    required LicenseGrade grade,
+    required DateTime licenseExpires,
+    required Uint8List licensePhoto,
+  }) async {
+    _photos[chauffeurId] = licensePhoto;
+    _replaceChauffeur(
+      chauffeurId,
+      (c) => c.copyWith(
+        grade: grade,
+        licenseExpires: licenseExpires,
+        review: ReviewStatus.pending,
+        licensePhoto: 'mem/$chauffeurId',
+      ),
+    );
+  }
+
+  void _replaceChauffeur(String id, Chauffeur Function(Chauffeur) f) {
+    final i = _chauffeurs.indexWhere((c) => c.id == id);
+    _chauffeurs[i] = f(_chauffeurs[i]);
+    notifyListeners();
+  }
+
+  @override
+  Future<Uint8List?> chauffeurPhotoOf(Chauffeur chauffeur) async =>
+      _photos[chauffeur.id];
+
+  @override
+  Future<List<Chauffeur>> chauffeursToReview() async {
+    _requireAdmin();
+    return _chauffeurs.where((c) => c.review == ReviewStatus.pending).toList();
+  }
+
+  @override
+  Future<void> reviewChauffeur(
+    String chauffeurId, {
+    required bool approve,
+    String? reason,
+  }) async {
+    _requireAdmin();
+    _replaceChauffeur(
+      chauffeurId,
+      (c) => c.copyWith(
+        review: approve ? ReviewStatus.approved : ReviewStatus.rejected,
+        rejectReason: approve ? null : reason,
+      ),
+    );
   }
 
   /// Beispieldaten: zwei Fahrer mit Bewertungen, eine offene Anfrage

@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../app_scope.dart';
 import '../../backend/memory_backend.dart';
+import '../../models/chauffeur.dart';
 import '../../models/offer.dart';
 import '../../models/trip_request.dart';
 import '../../models/vehicle.dart';
@@ -16,11 +17,14 @@ class OpenRequestsTab extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final backend = AppScope.of(context);
-    return AsyncView<(List<TripRequest>, List<Vehicle>)>(
-      load: () async =>
-          (await backend.openRequestsForDriver(), await backend.myVehicles()),
+    return AsyncView<(List<TripRequest>, List<Vehicle>, List<Chauffeur>)>(
+      load: () async => (
+        await backend.openRequestsForDriver(),
+        await backend.myVehicles(),
+        await backend.myChauffeurs(),
+      ),
       builder: (context, data) {
-        final (requests, vehicles) = data;
+        final (requests, vehicles, chauffeurs) = data;
         final today = backend.today();
         final working = vehicles.where((v) => v.canWork(today)).toList();
         if (working.isEmpty) {
@@ -60,6 +64,11 @@ class OpenRequestsTab extends StatelessWidget {
                               vehicles: working
                                   .where((v) => MemoryBackend.fitsRequest(v, r))
                                   .toList(),
+                              chauffeurs: chauffeurs
+                                  .where(
+                                    (c) => c.canDrive(r.vehicleType, today),
+                                  )
+                                  .toList(),
                             ),
                           ),
                         ),
@@ -90,10 +99,17 @@ class AppScopeBridge extends StatelessWidget {
 }
 
 class _OfferSheet extends StatefulWidget {
-  const _OfferSheet({required this.request, required this.vehicles});
+  const _OfferSheet({
+    required this.request,
+    required this.vehicles,
+    required this.chauffeurs,
+  });
 
   final TripRequest request;
   final List<Vehicle> vehicles;
+
+  /// Fahrer mit gültigem, passendem Führerschein. Selbst fahren zuerst.
+  final List<Chauffeur> chauffeurs;
 
   @override
   State<_OfferSheet> createState() => _OfferSheetState();
@@ -102,6 +118,12 @@ class _OfferSheet extends StatefulWidget {
 class _OfferSheetState extends State<_OfferSheet> {
   final _price = TextEditingController();
   late Vehicle _vehicle = widget.vehicles.first;
+  late Chauffeur? _chauffeur = widget.chauffeurs.isEmpty
+      ? null
+      : widget.chauffeurs.firstWhere(
+          (c) => c.isSelf,
+          orElse: () => widget.chauffeurs.first,
+        );
   bool _busy = false;
 
   @override
@@ -114,11 +136,13 @@ class _OfferSheetState extends State<_OfferSheet> {
 
   Future<void> _send() async {
     final price = _priceValue;
-    if (price == null || price <= 0) return;
+    final chauffeur = _chauffeur;
+    if (price == null || price <= 0 || chauffeur == null) return;
     setState(() => _busy = true);
     await AppScope.of(context).sendOffer(
       requestId: widget.request.id,
       vehicleId: _vehicle.id,
+      chauffeurId: chauffeur.id,
       driverPrice: price,
     );
     if (mounted) Navigator.of(context).pop();
@@ -157,6 +181,30 @@ class _OfferSheetState extends State<_OfferSheet> {
           else
             Text('السيارة: ${_vehicle.model} ${_vehicle.year}'),
           const SizedBox(height: 12),
+          if (widget.chauffeurs.isEmpty)
+            Text(
+              'لا يوجد سائق برخصة سارية تناسب هذه السيارة '
+              '(${LicenseGrade.requiredFor(widget.request.vehicleType).nameAr} '
+              'على الأقل). أضف الرخصة من "السائقون".',
+              style: theme.textTheme.bodyMedium?.copyWith(
+                color: theme.colorScheme.error,
+              ),
+            )
+          else
+            DropdownButtonFormField<Chauffeur>(
+              key: const Key('chauffeur'),
+              initialValue: _chauffeur,
+              decoration: const InputDecoration(labelText: 'من سيقود'),
+              items: [
+                for (final c in widget.chauffeurs)
+                  DropdownMenuItem(
+                    value: c,
+                    child: Text(c.isSelf ? 'أنا (${c.name})' : c.name),
+                  ),
+              ],
+              onChanged: (c) => setState(() => _chauffeur = c),
+            ),
+          const SizedBox(height: 12),
           TextField(
             key: const Key('price'),
             controller: _price,
@@ -182,7 +230,10 @@ class _OfferSheetState extends State<_OfferSheet> {
           const SizedBox(height: 16),
           FilledButton(
             key: const Key('sendOffer'),
-            onPressed: _busy || price == null || price <= 0 ? null : _send,
+            onPressed:
+                _busy || price == null || price <= 0 || _chauffeur == null
+                ? null
+                : _send,
             child: const Text('إرسال العرض'),
           ),
         ],
