@@ -57,7 +57,7 @@ class _AddVehicleScreenState extends State<AddVehicleScreen> {
     await AppScope.of(context).addVehicle(
       type: _type,
       model: _model == _otherModel ? _otherModelText.text.trim() : _model!,
-      plate: _plate.text.trim(),
+      plate: westernDigits(_plate.text.trim()),
       year: int.parse(_year.text),
       licenseExpires: _licenseExpires!,
     );

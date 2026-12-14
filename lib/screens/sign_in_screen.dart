@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../app_scope.dart';
 import '../models/app_user.dart';
+import '../widgets/formatting.dart';
 import 'admin/admin_home_screen.dart';
 import 'customer/customer_home_screen.dart';
 import 'driver/driver_home_screen.dart';
@@ -50,9 +51,9 @@ class _SignInScreenState extends State<SignInScreen> {
     await backend.signIn(
       role: widget.role,
       name: _name.text.trim(),
-      phone: _phone.text.trim(),
+      phone: westernDigits(_phone.text.trim()),
       companyName: _isDriver ? _company.text.trim() : null,
-      nationalId: _isDriver ? _nationalId.text.trim() : null,
+      nationalId: _isDriver ? westernDigits(_nationalId.text.trim()) : null,
     );
     if (!mounted) return;
     final home = switch (widget.role) {
@@ -87,7 +88,7 @@ class _SignInScreenState extends State<SignInScreen> {
               controller: _phone,
               keyboardType: TextInputType.phone,
               textDirection: TextDirection.ltr,
-              inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+              inputFormatters: digitInput,
               decoration: const InputDecoration(
                 labelText: 'رقم الموبايل',
                 hintText: '01xxxxxxxxx',
@@ -104,7 +105,7 @@ class _SignInScreenState extends State<SignInScreen> {
                 controller: _nationalId,
                 keyboardType: TextInputType.number,
                 textDirection: TextDirection.ltr,
-                inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+                inputFormatters: digitInput,
                 decoration: const InputDecoration(
                   labelText: 'الرقم القومي',
                   hintText: '14 رقم',
@@ -139,7 +140,7 @@ class _SignInScreenState extends State<SignInScreen> {
 
 /// Ägyptische Handynummer: 11 Ziffern, beginnt mit 010, 011, 012 oder 015.
 String? validateEgyptPhone(String? v) {
-  final s = v?.trim() ?? '';
+  final s = westernDigits(v?.trim() ?? '');
   if (!RegExp(r'^01[0125]\d{8}$').hasMatch(s)) {
     return 'رقم موبايل مصري من 11 رقم';
   }
@@ -148,14 +149,22 @@ String? validateEgyptPhone(String? v) {
 
 /// Beliebige Handynummer mit 8 bis 15 Ziffern (nur Verwaltung).
 String? validateAnyPhone(String? v) {
-  final s = v?.trim() ?? '';
+  final s = westernDigits(v?.trim() ?? '');
   if (!RegExp(r'^\d{8,15}$').hasMatch(s)) return 'رقم غير صحيح';
   return null;
 }
 
 /// Ägyptische Personalausweisnummer: 14 Ziffern, beginnt mit 2 oder 3.
 String? validateNationalId(String? v) {
-  final s = v?.trim() ?? '';
+  final s = westernDigits(v?.trim() ?? '');
   if (!RegExp(r'^[23]\d{13}$').hasMatch(s)) return 'الرقم القومي 14 رقم';
   return null;
 }
+
+/// Erlaubt westliche und arabische Ziffern und speichert sie westlich.
+final digitInput = <TextInputFormatter>[
+  FilteringTextInputFormatter.allow(RegExp('[0-9\u0660-\u0669]')),
+  TextInputFormatter.withFunction(
+    (oldValue, newValue) => newValue.copyWith(text: westernDigits(newValue.text)),
+  ),
+];
