@@ -112,7 +112,9 @@ jobs:
       # Einmalig: App bei Shorebird anlegen und shorebird.yaml speichern.
       - name: Shorebird einrichten
         if: steps.sb.outputs.enabled == 'true' && hashFiles('shorebird.yaml') == ''
+        continue-on-error: true
         run: |
+          flutter build apk --config-only
           shorebird init --force --display-name "Siyaha"
           git config user.name "github-actions"
           git config user.email "github-actions@users.noreply.github.com"
@@ -133,11 +135,11 @@ jobs:
 
       - name: Shorebird-Release bauen
         id: sbrelease
-        if: steps.sb.outputs.enabled == 'true' && (steps.mode.outputs.mode == 'release' || steps.patch.outcome == 'failure')
+        if: steps.sb.outputs.enabled == 'true' && hashFiles('shorebird.yaml') != '' && (steps.mode.outputs.mode == 'release' || steps.patch.outcome == 'failure')
         continue-on-error: true
         run: |
-          shorebird release android --artifact apk --split-per-abi \
-            --flutter-version="$FLUTTER_VERSION" -- \
+          # Flutter-Version von Shorebird (kann eine Stufe hinter unserer liegen).
+          shorebird release android --artifact apk --split-per-abi -- \
             --build-number="$BUILD" --dart-define=BUILD_NUMBER="$BUILD" $DEFINES
           cp build/app/outputs/flutter-apk/app-arm64-v8a-release.apk siyaha.apk
           cp build/app/outputs/flutter-apk/app-arm64-v8a-release.apk siyaha-klein.apk
