@@ -2,10 +2,12 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../app_scope.dart';
 import '../../models/offer.dart';
+import '../../models/payment.dart';
 import '../../models/trip_request.dart';
 import '../../theme/app_colors.dart';
 import '../../widgets/async_view.dart';
 import '../../widgets/formatting.dart';
+import '../../widgets/payment_card.dart';
 import '../../widgets/rate_trip.dart';
 import '../../widgets/request_summary.dart';
 import '../../widgets/status_chip.dart';
@@ -21,13 +23,14 @@ class RequestOffersScreen extends StatelessWidget {
     final backend = AppScope.of(context);
     return Scaffold(
       appBar: AppBar(title: const Text('العروض')),
-      body: AsyncView<(TripRequest?, List<Offer>)>(
+      body: AsyncView<(TripRequest?, List<Offer>, Payment?)>(
         load: () async => (
           await backend.requestById(requestId),
           await backend.offersFor(requestId),
+          await backend.paymentFor(requestId),
         ),
         builder: (context, data) {
-          final (request, offers) = data;
+          final (request, offers, payment) = data;
           if (request == null) return const EmptyNote('الطلب غير موجود');
           return ListView(
             padding: const EdgeInsets.all(16),
@@ -39,6 +42,7 @@ class RequestOffersScreen extends StatelessWidget {
                 ),
               ),
               const SizedBox(height: 8),
+              if (payment != null) PaymentCard(payment: payment),
               if (offers.isEmpty)
                 const EmptyNote('لم تصل عروض بعد. سيظهر هنا كل عرض يرسله سائق.')
               else

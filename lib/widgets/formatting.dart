@@ -1,3 +1,4 @@
+import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 /// Datum und Uhrzeit auf Arabisch, z. B. „الثلاثاء، 15 ديسمبر، 9:00 ص“.
@@ -32,3 +33,12 @@ String formatPrice(int egp) {
   }
   return '$buf جنيه';
 }
+
+/// Erlaubt westliche und arabische Ziffern und speichert sie westlich.
+final digitInput = <TextInputFormatter>[
+  FilteringTextInputFormatter.allow(RegExp('[0-9\u0660-\u0669]')),
+  TextInputFormatter.withFunction(
+    (oldValue, newValue) =>
+        newValue.copyWith(text: westernDigits(newValue.text)),
+  ),
+];

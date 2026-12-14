@@ -2,6 +2,7 @@ import '../data/city.dart';
 import '../data/vehicle_type.dart';
 import '../models/app_user.dart';
 import '../models/offer.dart';
+import '../models/payment.dart';
 import '../models/trip_request.dart';
 import '../models/vehicle.dart';
 import 'backend.dart';
@@ -25,6 +26,14 @@ class MemoryBackend extends Backend {
 
   /// Bewertungen je Fahrer (Sterne 1 bis 5).
   final _ratings = <String, List<int>>{};
+
+  final _payments = <String, Payment>{};
+
+  /// Beispiel-Zahlungsdaten.
+  PayInfo payInfoValue = const PayInfo(
+    instapay: 'siyaha@instapay',
+    wallet: '01000000000',
+  );
 
   /// Bewertung je Anfrage (Sterne).
   final _tripRatings = <String, int>{};
@@ -221,6 +230,18 @@ class MemoryBackend extends Backend {
     }
     final r = _requests.indexWhere((r) => r.id == offer.requestId);
     _requests[r] = _requests[r].copyWith(status: RequestStatus.booked);
+    _payments[offer.requestId] = Payment(
+      requestId: offer.requestId,
+      customerId: _requests[r].customerId,
+      driverId: offer.driverId,
+      amount: offer.customerPrice,
+      driverAmount: offer.driverPrice,
+      status: PaymentStatus.due,
+      customerName: _requests[r].customerName,
+      driverName: offer.driverName,
+      driverPhone: _users[offer.driverId]?.phone ?? '',
+      pickupAt: _requests[r].pickupAt,
+    );
     notifyListeners();
   }
 
@@ -318,6 +339,78 @@ class MemoryBackend extends Backend {
       average: list.isEmpty ? null : list.reduce((a, b) => a + b) / list.length,
       count: list.length,
     );
+  }
+
+  @override
+  Future<Payment?> paymentFor(String requestId) async {
+    final p = _payments[requestId];
+    if (p == null) return null;
+    final me = _me;
+    if (me.role == UserRole.admin ||
+        p.customerId == me.id ||
+        p.driverId == me.id) {
+      return p;
+    }
+    return null;
+  }
+
+  @override
+  Future<PayInfo> payInfo() async => payInfoValue;
+
+  @override
+  Future<void> reportPayment(
+    String requestId, {
+    required PayMethod method,
+    String reference = '',
+  }) async {
+    final p = _payments[requestId];
+    if (p == null || p.customerId != _me.id || p.status != PaymentStatus.due) {
+      throw StateError('Nicht erlaubt');
+    }
+    _payments[requestId] = p.copyWith(
+      status: PaymentStatus.reported,
+      method: method,
+      reference: reference.trim(),
+    );
+    notifyListeners();
+  }
+
+  void _requireAdmin() {
+    if (_me.role != UserRole.admin) throw StateError('Nur Verwaltung');
+  }
+
+  @override
+  Future<List<Payment>> openPayments() async {
+    _requireAdmin();
+    return _payments.values
+        .where(
+          (p) =>
+              p.status == PaymentStatus.reported ||
+              (p.status == PaymentStatus.confirmed && !p.paidOut),
+        )
+        .toList();
+  }
+
+  @override
+  Future<void> confirmPayment(String requestId) async {
+    _requireAdmin();
+    final p = _payments[requestId]!;
+    _payments[requestId] = p.copyWith(status: PaymentStatus.confirmed);
+    notifyListeners();
+  }
+
+  @override
+  Future<void> markPaidOut(String requestId) async {
+    _requireAdmin();
+    final p = _payments[requestId]!;
+    if (p.status != PaymentStatus.confirmed) {
+      throw StateError('Erst bestätigen');
+    }
+    if (p.pickupAt != null && p.pickupAt!.isAfter(_clock())) {
+      throw StateError('Erst nach der Fahrt');
+    }
+    _payments[requestId] = p.copyWith(paidOut: true);
+    notifyListeners();
   }
 
   /// Beispieldaten: zwei Fahrer mit Bewertungen, eine offene Anfrage
@@ -448,6 +541,19 @@ class MemoryBackend extends Backend {
         1000,
         requestId: 'demo-r0',
       ).copyWith(status: OfferStatus.accepted),
+    );
+    _payments['demo-r0'] = Payment(
+      requestId: 'demo-r0',
+      customerId: agency.id,
+      driverId: ahmed.id,
+      amount: customerPriceFor(1000),
+      driverAmount: 1000,
+      status: PaymentStatus.confirmed,
+      method: PayMethod.instapay,
+      paidOut: true,
+      customerName: agency.displayName,
+      driverName: ahmed.name,
+      driverPhone: ahmed.phone,
     );
   }
 }

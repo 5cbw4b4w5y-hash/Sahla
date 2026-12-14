@@ -4,6 +4,7 @@ import 'package:sahla/data/city.dart';
 import 'package:sahla/data/vehicle_type.dart';
 import 'package:sahla/models/app_user.dart';
 import 'package:sahla/models/offer.dart';
+import 'package:sahla/models/payment.dart';
 import 'package:sahla/models/trip_request.dart';
 import 'package:sahla/models/vehicle.dart';
 
@@ -79,6 +80,23 @@ void main() {
     await b.acceptOffer(offer.id);
     expect((await b.myRequests()).single.status, RequestStatus.booked);
 
+    // Bezahlung: vor der Fahrt melden, Verwaltung bestätigt.
+    var pay = (await b.paymentFor(request.id))!;
+    expect(pay.status, PaymentStatus.due);
+    expect(pay.amount, 1120);
+    expect(pay.driverAmount, 1000);
+    await b.reportPayment(
+      request.id,
+      method: PayMethod.instapay,
+      reference: '123',
+    );
+    await asAdmin();
+    expect(await b.openPayments(), hasLength(1));
+    await b.confirmPayment(request.id);
+    // Auszahlung an den Fahrer erst nach der Fahrt.
+    await expectLater(b.markPaidOut(request.id), throwsStateError);
+    await asCustomer();
+
     // Bewerten erst nach der Abholzeit, dann genau einmal.
     await expectLater(b.rateTrip(request.id, 5), throwsStateError);
     now = DateTime(2027, 1, 12, 18);
@@ -86,7 +104,13 @@ void main() {
     expect(await b.myRatingFor(request.id), 4);
     await expectLater(b.rateTrip(request.id, 5), throwsStateError);
 
+    await asAdmin();
+    await b.markPaidOut(request.id);
+    expect(await b.openPayments(), isEmpty);
+
     await asDriver();
+    pay = (await b.paymentFor(request.id))!;
+    expect(pay.paidOut, isTrue);
     final mine = await b.myDriverRating();
     expect(mine.average, 4);
     expect(mine.count, 1);

@@ -1,4 +1,3 @@
-import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../app_scope.dart';
@@ -163,7 +162,7 @@ class _OfferSheetState extends State<_OfferSheet> {
             controller: _price,
             autofocus: true,
             keyboardType: TextInputType.number,
-            inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+            inputFormatters: digitInput,
             decoration: const InputDecoration(
               labelText: 'سعرك بالجنيه',
               suffixText: 'جنيه',
@@ -173,9 +172,11 @@ class _OfferSheetState extends State<_OfferSheet> {
           const SizedBox(height: 8),
           if (price != null && price > 0)
             Text(
-              'العميل يرى ${formatPrice(customerPriceFor(price))} '
-              '(شامل عمولة التطبيق $commissionPercent٪). '
-              'أنت تحصل على ${formatPrice(price)}.',
+              commissionPercent == 0
+                  ? 'العميل يرى ${formatPrice(price)}، وتحصل على المبلغ كاملاً.'
+                  : 'العميل يرى ${formatPrice(customerPriceFor(price))} '
+                        '(شامل عمولة التطبيق $commissionPercent٪). '
+                        'أنت تحصل على ${formatPrice(price)}.',
               style: theme.textTheme.bodyMedium,
             ),
           const SizedBox(height: 16),

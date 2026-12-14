@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../app_scope.dart';
 import '../../models/offer.dart';
+import '../../models/payment.dart';
 import '../../widgets/async_view.dart';
 import '../../widgets/formatting.dart';
 import '../../widgets/rate_trip.dart';
@@ -52,6 +53,8 @@ class MyOffersTab extends StatelessWidget {
                             ),
                           const SizedBox(height: 6),
                           Text('سعرك: ${formatPrice(o.driverPrice)}'),
+                          if (o.status == OfferStatus.accepted)
+                            _PayoutLine(requestId: o.requestId),
                         ],
                       );
                     },
@@ -90,6 +93,36 @@ class _MyRating extends StatelessWidget {
                 style: Theme.of(context).textTheme.titleMedium,
               ),
             ],
+          ),
+        );
+      },
+    );
+  }
+}
+
+/// Stand der Zahlung für den Fahrer: Agentur gezahlt, an mich ausgezahlt.
+class _PayoutLine extends StatelessWidget {
+  const _PayoutLine({required this.requestId});
+
+  final String requestId;
+
+  @override
+  Widget build(BuildContext context) {
+    return FutureBuilder(
+      future: AppScope.of(context).paymentFor(requestId),
+      builder: (context, snap) {
+        final p = snap.data;
+        if (p == null) return const SizedBox.shrink();
+        final (text, tone) = p.paidOut
+            ? ('تم تحويل مستحقاتك', StatusTone.good)
+            : p.status == PaymentStatus.confirmed
+            ? ('الشركة دفعت، التحويل لك بعد الرحلة', StatusTone.neutral)
+            : ('الشركة لم تدفع بعد', StatusTone.wait);
+        return Padding(
+          padding: const EdgeInsets.only(top: 8),
+          child: Align(
+            alignment: AlignmentDirectional.centerStart,
+            child: StatusChip(text, tone: tone),
           ),
         );
       },

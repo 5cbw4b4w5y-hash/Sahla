@@ -4,6 +4,7 @@ import '../data/city.dart';
 import '../data/vehicle_type.dart';
 import '../models/app_user.dart';
 import '../models/offer.dart';
+import '../models/payment.dart';
 import '../models/trip_request.dart';
 import '../models/vehicle.dart';
 import 'backend.dart';
@@ -18,6 +19,18 @@ class SupabaseBackend extends Backend {
   final SupabaseClient _db;
   AppUser? _user;
 
+  /// Provision aus den Einstellungen (nur für angemeldete Nutzer lesbar).
+  Future<void> _loadSettings() async {
+    try {
+      final row = await _db
+          .from('settings')
+          .select('commission_percent')
+          .maybeSingle();
+      final pct = row?['commission_percent'];
+      if (pct != null) commissionPercent = num.parse(pct.toString()).round();
+    } catch (_) {}
+  }
+
   /// Lädt ein vorhandenes Profil, wenn das Handy noch angemeldet ist.
   Future<void> restore() async {
     final uid = _db.auth.currentUser?.id;
@@ -25,6 +38,7 @@ class SupabaseBackend extends Backend {
     final row = await _db.from('profiles').select().eq('id', uid).maybeSingle();
     if (row != null) {
       _user = _profile(row);
+      await _loadSettings();
       _listen();
       notifyListeners();
     }
@@ -69,8 +83,31 @@ class SupabaseBackend extends Backend {
               if (status == 'accepted') notice('تم قبول عرضك');
               if (status == 'rejected') notifyListeners();
             },
+          )
+          ..onPostgresChanges(
+            event: PostgresChangeEvent.update,
+            schema: 'public',
+            table: 'payments',
+            callback: (p) {
+              if (p.newRecord['paid_out_at'] != null &&
+                  p.oldRecord['paid_out_at'] == null) {
+                notice('تم تحويل مستحقاتك');
+              } else {
+                notifyListeners();
+              }
+            },
           );
       case UserRole.admin:
+        ch.onPostgresChanges(
+          event: PostgresChangeEvent.update,
+          schema: 'public',
+          table: 'payments',
+          callback: (p) {
+            if (p.newRecord['status'] == 'reported') {
+              notice('شركة أبلغت عن دفع مبلغ');
+            }
+          },
+        );
         ch.onPostgresChanges(
           event: PostgresChangeEvent.all,
           schema: 'public',
@@ -136,6 +173,7 @@ class SupabaseBackend extends Backend {
       });
     }
     _user = _profile(row);
+    await _loadSettings();
     _listen();
     notifyListeners();
     return _user!;
@@ -336,6 +374,7 @@ class SupabaseBackend extends Backend {
         vehicleModel: (r['vehicle'] as Map?)?['model'] as String? ?? '',
         vehicleYear: (r['vehicle'] as Map?)?['year'] as int? ?? 0,
         driverPrice: r['driver_price'] as int,
+        storedCustomerPrice: r['customer_price'] as int?,
         status: OfferStatus.values.byName(r['status'] as String),
         createdAt: _date(r['created_at']),
         ratingAverage: rating == null
@@ -461,5 +500,89 @@ class SupabaseBackend extends Backend {
       average: double.parse(row['average'].toString()),
       count: row['count'] as int,
     );
+  }
+
+  static const _paymentSelect =
+      '*, customer:profiles!payments_customer_id_fkey(name), '
+      'driver:profiles!payments_driver_id_fkey(name, phone), '
+      'request:requests(pickup_at)';
+
+  static Payment _payment(Map<String, dynamic> r) => Payment(
+    requestId: r['request_id'] as String,
+    customerId: r['customer_id'] as String,
+    driverId: r['driver_id'] as String,
+    amount: r['amount'] as int,
+    driverAmount: r['driver_amount'] as int,
+    status: PaymentStatus.values.byName(r['status'] as String),
+    method: PayMethod.fromName(r['method'] as String?),
+    reference: r['reference'] as String?,
+    paidOut: r['paid_out_at'] != null,
+    customerName: (r['customer'] as Map?)?['name'] as String? ?? '',
+    driverName: (r['driver'] as Map?)?['name'] as String? ?? '',
+    driverPhone: (r['driver'] as Map?)?['phone'] as String? ?? '',
+    pickupAt: (r['request'] as Map?)?['pickup_at'] == null
+        ? null
+        : _date((r['request'] as Map)['pickup_at']).toLocal(),
+  );
+
+  @override
+  Future<Payment?> paymentFor(String requestId) async {
+    final row = await _db
+        .from('payments')
+        .select(_paymentSelect)
+        .eq('request_id', requestId)
+        .maybeSingle();
+    return row == null ? null : _payment(row);
+  }
+
+  @override
+  Future<PayInfo> payInfo() async {
+    final row = await _db
+        .from('settings')
+        .select('pay_instapay, pay_wallet')
+        .maybeSingle();
+    return PayInfo(
+      instapay: row?['pay_instapay'] as String?,
+      wallet: row?['pay_wallet'] as String?,
+    );
+  }
+
+  @override
+  Future<void> reportPayment(
+    String requestId, {
+    required PayMethod method,
+    String reference = '',
+  }) async {
+    await _db.rpc<void>(
+      'report_payment',
+      params: {
+        'p_request': requestId,
+        'p_method': method.name,
+        'p_reference': reference,
+      },
+    );
+    notifyListeners();
+  }
+
+  @override
+  Future<List<Payment>> openPayments() async {
+    final rows = await _db
+        .from('payments')
+        .select(_paymentSelect)
+        .or('status.eq.reported,and(status.eq.confirmed,paid_out_at.is.null)')
+        .order('reported_at');
+    return rows.map(_payment).toList();
+  }
+
+  @override
+  Future<void> confirmPayment(String requestId) async {
+    await _db.rpc<void>('confirm_payment', params: {'p_request': requestId});
+    notifyListeners();
+  }
+
+  @override
+  Future<void> markPaidOut(String requestId) async {
+    await _db.rpc<void>('mark_paid_out', params: {'p_request': requestId});
+    notifyListeners();
   }
 }

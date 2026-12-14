@@ -6,6 +6,7 @@ import '../data/city.dart';
 import '../data/vehicle_type.dart';
 import '../models/app_user.dart';
 import '../models/offer.dart';
+import '../models/payment.dart';
 import '../models/trip_request.dart';
 import '../models/vehicle.dart';
 
@@ -105,4 +106,23 @@ abstract class Backend extends ChangeNotifier {
 
   /// Durchschnitt und Anzahl meiner Bewertungen als Fahrer.
   Future<({double? average, int count})> myDriverRating();
+
+  // Bezahlung
+  /// Zahlung zu einer gebuchten Fahrt (Agentur, Fahrer oder Verwaltung).
+  Future<Payment?> paymentFor(String requestId);
+
+  /// InstaPay-Adresse und Wallet-Nummer für Überweisungen.
+  Future<PayInfo> payInfo();
+
+  /// Agentur meldet: Betrag überwiesen.
+  Future<void> reportPayment(
+    String requestId, {
+    required PayMethod method,
+    String reference = '',
+  });
+
+  /// Verwaltung: gemeldete Zahlungen und noch offene Auszahlungen.
+  Future<List<Payment>> openPayments();
+  Future<void> confirmPayment(String requestId);
+  Future<void> markPaidOut(String requestId);
 }

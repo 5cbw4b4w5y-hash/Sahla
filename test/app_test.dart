@@ -43,6 +43,18 @@ void main() {
     // 800 + 12 % = 896, 900 + 12 % = 1008
     expect(find.text('896 جنيه'), findsOneWidget);
     expect(find.text('1.008 جنيه'), findsOneWidget);
+
+    // Auswählen, dann bezahlen und melden.
+    await tester.tap(find.byKey(const Key('choose-demo-o2')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('تأكيد'));
+    await tester.pumpAndSettle();
+    expect(find.text('siyaha@instapay'), findsOneWidget);
+    await tester.tap(find.byKey(const Key('reportPayment')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('confirmReport')));
+    await tester.pumpAndSettle();
+    expect(find.text('في انتظار التأكيد'), findsOneWidget);
   });
 
   testWidgets('Agentur bewertet eine vergangene Fahrt mit einem Tippen', (

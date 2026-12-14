@@ -5,32 +5,51 @@ import '../../models/vehicle.dart';
 import '../../widgets/async_view.dart';
 import '../../widgets/formatting.dart';
 import '../../widgets/sign_out_button.dart';
+import 'payments_tab.dart';
 
-/// Verwaltung: neue oder erneuerte Fahrzeuge prüfen und freigeben.
+/// Verwaltung: Fahrzeuge prüfen, Zahlungen bestätigen, Fahrer auszahlen.
 class AdminHomeScreen extends StatelessWidget {
   const AdminHomeScreen({super.key});
 
   @override
   Widget build(BuildContext context) {
+    return DefaultTabController(
+      length: 2,
+      child: Scaffold(
+        appBar: AppBar(
+          title: const Text('الإدارة'),
+          automaticallyImplyLeading: false,
+          actions: const [SignOutButton()],
+          bottom: const TabBar(
+            tabs: [
+              Tab(text: 'السيارات'),
+              Tab(text: 'المدفوعات'),
+            ],
+          ),
+        ),
+        body: const TabBarView(children: [_VehiclesTab(), PaymentsTab()]),
+      ),
+    );
+  }
+}
+
+class _VehiclesTab extends StatelessWidget {
+  const _VehiclesTab();
+
+  @override
+  Widget build(BuildContext context) {
     final backend = AppScope.of(context);
-    return Scaffold(
-      appBar: AppBar(
-        title: const Text('مراجعة السيارات'),
-        automaticallyImplyLeading: false,
-        actions: const [SignOutButton()],
-      ),
-      body: AsyncView<List<Vehicle>>(
-        load: backend.vehiclesToReview,
-        builder: (context, vehicles) {
-          if (vehicles.isEmpty) {
-            return const EmptyNote('لا توجد سيارات تنتظر المراجعة.');
-          }
-          return ListView(
-            padding: const EdgeInsets.all(16),
-            children: [for (final v in vehicles) _ReviewCard(v)],
-          );
-        },
-      ),
+    return AsyncView<List<Vehicle>>(
+      load: backend.vehiclesToReview,
+      builder: (context, vehicles) {
+        if (vehicles.isEmpty) {
+          return const EmptyNote('لا توجد سيارات تنتظر المراجعة.');
+        }
+        return ListView(
+          padding: const EdgeInsets.all(16),
+          children: [for (final v in vehicles) _ReviewCard(v)],
+        );
+      },
     );
   }
 }

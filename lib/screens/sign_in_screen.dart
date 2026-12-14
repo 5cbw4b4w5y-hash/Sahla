@@ -1,4 +1,3 @@
-import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../app_scope.dart';
@@ -160,12 +159,3 @@ String? validateNationalId(String? v) {
   if (!RegExp(r'^[23]\d{13}$').hasMatch(s)) return 'الرقم القومي 14 رقم';
   return null;
 }
-
-/// Erlaubt westliche und arabische Ziffern und speichert sie westlich.
-final digitInput = <TextInputFormatter>[
-  FilteringTextInputFormatter.allow(RegExp('[0-9\u0660-\u0669]')),
-  TextInputFormatter.withFunction(
-    (oldValue, newValue) =>
-        newValue.copyWith(text: westernDigits(newValue.text)),
-  ),
-];

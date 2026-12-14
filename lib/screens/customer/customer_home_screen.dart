@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../../app_scope.dart';
+import '../../models/payment.dart';
 import '../../models/trip_request.dart';
 import '../../widgets/async_view.dart';
 import '../../widgets/rate_trip.dart';
@@ -74,9 +75,12 @@ class _RequestCard extends StatelessWidget {
               RequestSummary(
                 request,
                 trailing: switch (request.status) {
-                  RequestStatus.booked => const StatusChip(
-                    'تم الحجز',
-                    tone: StatusTone.good,
+                  RequestStatus.booked => FutureBuilder(
+                    future: backend.paymentFor(request.id),
+                    builder: (context, snap) =>
+                        snap.data?.status == PaymentStatus.due
+                        ? const StatusChip('ادفع الآن', tone: StatusTone.wait)
+                        : const StatusChip('تم الحجز', tone: StatusTone.good),
                   ),
                   RequestStatus.cancelled => const StatusChip(
                     'ملغي',

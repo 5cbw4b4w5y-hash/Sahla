@@ -1,8 +1,8 @@
 enum OfferStatus { pending, accepted, rejected }
 
 /// Provision von Sherif in Prozent auf den Preis des Fahrers.
-/// Annahme aus dem Startplan, später in der Verwaltung einstellbar.
-const commissionPercent = 12;
+/// Wird aus den Einstellungen der Datenbank geladen (Testphase: 0).
+int commissionPercent = 12;
 
 /// Preis für den Kunden: Fahrerpreis plus Provision, auf ganze Pfund gerundet.
 int customerPriceFor(int driverPrice) =>
@@ -22,7 +22,11 @@ class Offer {
     required this.createdAt,
     this.ratingAverage,
     this.ratingCount = 0,
+    this.storedCustomerPrice,
   });
+
+  /// Endpreis, wie ihn die Datenbank beim Angebot berechnet hat.
+  final int? storedCustomerPrice;
 
   final String id;
   final String requestId;
@@ -42,7 +46,7 @@ class Offer {
   final int ratingCount;
 
   /// Preis, den die Reiseagentur zahlt (EGP).
-  int get customerPrice => customerPriceFor(driverPrice);
+  int get customerPrice => storedCustomerPrice ?? customerPriceFor(driverPrice);
 
   Offer copyWith({OfferStatus? status}) => Offer(
     id: id,
