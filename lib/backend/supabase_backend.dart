@@ -1,3 +1,5 @@
+import 'dart:typed_data';
+
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../data/city.dart';
@@ -206,6 +208,7 @@ class SupabaseBackend extends Backend {
     licenseExpires: _date(r['license_expires']),
     review: ReviewStatus.values.byName(r['review'] as String),
     rejectReason: r['reject_reason'] as String?,
+    licensePhoto: r['license_photo'] as String?,
   );
 
   static const _requestSelect =
@@ -239,6 +242,21 @@ class SupabaseBackend extends Backend {
     return rows.map(_vehicle).toList();
   }
 
+  /// Lizenzfotos liegen im privaten Speicher „licenses“ unter
+  /// `fahrer-id/fahrzeug-id-zeit.jpg`.
+  Future<String> _uploadPhoto(String vehicleId, Uint8List bytes) async {
+    final path =
+        '$_uid/$vehicleId-${DateTime.now().millisecondsSinceEpoch}.jpg';
+    await _db.storage
+        .from('licenses')
+        .uploadBinary(
+          path,
+          bytes,
+          fileOptions: const FileOptions(contentType: 'image/jpeg'),
+        );
+    return path;
+  }
+
   @override
   Future<void> addVehicle({
     required VehicleType type,
@@ -246,24 +264,64 @@ class SupabaseBackend extends Backend {
     required String plate,
     required int year,
     required DateTime licenseExpires,
+    Uint8List? licensePhoto,
   }) async {
-    await _db.from('vehicles').insert({
-      'driver_id': _uid,
-      'class': type.name,
-      'model': model,
-      'plate': plate,
-      'year': year,
-      'license_expires': _day(licenseExpires),
-    });
+    final row = await _db
+        .from('vehicles')
+        .insert({
+          'driver_id': _uid,
+          'class': type.name,
+          'model': model,
+          'plate': plate,
+          'year': year,
+          'license_expires': _day(licenseExpires),
+        })
+        .select('id')
+        .single();
+    if (licensePhoto != null) {
+      final id = row['id'] as String;
+      final path = await _uploadPhoto(id, licensePhoto);
+      await _db.from('vehicles').update({'license_photo': path}).eq('id', id);
+    }
     notifyListeners();
   }
 
   @override
-  Future<void> renewLicense(String vehicleId, DateTime licenseExpires) async {
+  Future<void> renewLicense(
+    String vehicleId,
+    DateTime licenseExpires, {
+    Uint8List? licensePhoto,
+  }) async {
     // Die Datenbank setzt das Fahrzeug dabei automatisch auf „in Prüfung“.
     await _db
         .from('vehicles')
-        .update({'license_expires': _day(licenseExpires)})
+        .update({
+          'license_expires': _day(licenseExpires),
+          if (licensePhoto != null)
+            'license_photo': await _uploadPhoto(vehicleId, licensePhoto),
+        })
+        .eq('id', vehicleId);
+    notifyListeners();
+  }
+
+  @override
+  Future<Uint8List?> licensePhotoOf(Vehicle vehicle) async {
+    final path = vehicle.licensePhoto;
+    if (path == null) return null;
+    return _db.storage.from('licenses').download(path);
+  }
+
+  @override
+  Future<List<Vehicle>> allVehicles() async {
+    final rows = await _db.from('vehicles').select().order('created_at');
+    return rows.map(_vehicle).toList();
+  }
+
+  @override
+  Future<void> setLicenseExpiry(String vehicleId, DateTime date) async {
+    await _db
+        .from('vehicles')
+        .update({'license_expires': _day(date)})
         .eq('id', vehicleId);
     notifyListeners();
   }

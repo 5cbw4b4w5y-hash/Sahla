@@ -17,6 +17,7 @@ class Vehicle {
     required this.licenseExpires,
     required this.review,
     this.rejectReason,
+    this.licensePhoto,
   });
 
   final String id;
@@ -30,6 +31,9 @@ class Vehicle {
   final DateTime licenseExpires;
   final ReviewStatus review;
   final String? rejectReason;
+
+  /// Pfad des Lizenzfotos im Speicher, null wenn keins.
+  final String? licensePhoto;
 
   /// Lizenz gilt bis einschließlich Ablaufdatum.
   bool isLicenseValid(DateTime today) {
@@ -51,6 +55,7 @@ class Vehicle {
     DateTime? licenseExpires,
     ReviewStatus? review,
     String? rejectReason,
+    String? licensePhoto,
   }) {
     return Vehicle(
       id: id,
@@ -62,6 +67,7 @@ class Vehicle {
       licenseExpires: licenseExpires ?? this.licenseExpires,
       review: review ?? this.review,
       rejectReason: rejectReason,
+      licensePhoto: licensePhoto ?? this.licensePhoto,
     );
   }
 }

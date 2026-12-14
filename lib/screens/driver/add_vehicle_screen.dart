@@ -1,8 +1,11 @@
+import 'dart:typed_data';
+
 import 'package:material_ui/material_ui.dart';
 
 import '../../app_scope.dart';
 import '../../data/vehicle_type.dart';
 import '../../widgets/formatting.dart';
+import '../../widgets/license_photo_picker.dart';
 
 /// Fahrzeug eintragen. Danach prüft das App-Team und gibt frei.
 /// Foto der Lizenz kommt, sobald die Datenbank verbunden ist.
@@ -23,6 +26,7 @@ class _AddVehicleScreenState extends State<AddVehicleScreen> {
   VehicleType _type = VehicleType.van16;
   String? _model;
   DateTime? _licenseExpires;
+  Uint8List? _photo;
   bool _busy = false;
 
   @override
@@ -53,6 +57,11 @@ class _AddVehicleScreenState extends State<AddVehicleScreen> {
       );
       return;
     }
+    if (_photo == null) {
+      ScaffoldMessenger.of(context)
+          .showSnackBar(const SnackBar(content: Text('أضف صورة الترخيص')));
+      return;
+    }
     setState(() => _busy = true);
     await AppScope.of(context).addVehicle(
       type: _type,
@@ -60,6 +69,7 @@ class _AddVehicleScreenState extends State<AddVehicleScreen> {
       plate: westernDigits(_plate.text.trim()),
       year: int.parse(_year.text),
       licenseExpires: _licenseExpires!,
+      licensePhoto: _photo,
     );
     if (mounted) Navigator.of(context).pop();
   }
@@ -144,6 +154,11 @@ class _AddVehicleScreenState extends State<AddVehicleScreen> {
                     : 'الترخيص ساري حتى ${formatDate(context, _licenseExpires!)}',
               ),
               onPressed: _pickExpiry,
+            ),
+            const SizedBox(height: 12),
+            LicensePhotoPicker(
+              photo: _photo,
+              onChanged: (p) => setState(() => _photo = p),
             ),
             const SizedBox(height: 24),
             FilledButton(

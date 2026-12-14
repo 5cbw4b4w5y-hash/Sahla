@@ -5,6 +5,7 @@ import '../../models/vehicle.dart';
 import '../../widgets/async_view.dart';
 import '../../widgets/formatting.dart';
 import '../../widgets/sign_out_button.dart';
+import '../../widgets/status_chip.dart';
 import 'payments_tab.dart';
 
 /// Verwaltung: Fahrzeuge prüfen, Zahlungen bestätigen, Fahrer auszahlen.
@@ -39,15 +40,116 @@ class _VehiclesTab extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final backend = AppScope.of(context);
-    return AsyncView<List<Vehicle>>(
-      load: backend.vehiclesToReview,
-      builder: (context, vehicles) {
-        if (vehicles.isEmpty) {
-          return const EmptyNote('لا توجد سيارات تنتظر المراجعة.');
-        }
+    return AsyncView<(List<Vehicle>, List<Vehicle>)>(
+      load: () async =>
+          (await backend.vehiclesToReview(), await backend.allVehicles()),
+      builder: (context, data) {
+        final (pending, all) = data;
+        final today = backend.today();
+        final others = all.where((v) => !pending.any((p) => p.id == v.id));
         return ListView(
           padding: const EdgeInsets.all(16),
-          children: [for (final v in vehicles) _ReviewCard(v)],
+          children: [
+            if (pending.isEmpty)
+              const EmptyNote('لا توجد سيارات تنتظر المراجعة.')
+            else
+              for (final v in pending) _ReviewCard(v),
+            if (others.isNotEmpty) ...[
+              const SizedBox(height: 16),
+              Text(
+                'كل السيارات',
+                style: Theme.of(context).textTheme.titleLarge,
+              ),
+              for (final v in others) _VehicleRow(v, today: today),
+            ],
+          ],
+        );
+      },
+    );
+  }
+}
+
+/// Fahrzeug in der Übersicht. Zum Testen der Sperre kann die Verwaltung
+/// die Lizenz auf gestern setzen.
+class _VehicleRow extends StatelessWidget {
+  const _VehicleRow(this.vehicle, {required this.today});
+
+  final Vehicle vehicle;
+  final DateTime today;
+
+  @override
+  Widget build(BuildContext context) {
+    final state = vehicle.stateOn(today);
+    final yesterday = DateTime(today.year, today.month, today.day - 1);
+    return Card(
+      child: ListTile(
+        title: Text('${vehicle.model} ${vehicle.year} · ${vehicle.plate}'),
+        subtitle: Text(
+          'الترخيص حتى ${formatDate(context, vehicle.licenseExpires)}',
+        ),
+        trailing: switch (state) {
+          VehicleState.frozen => const StatusChip(
+            'موقوفة',
+            tone: StatusTone.bad,
+          ),
+          VehicleState.rejected => const StatusChip(
+            'مرفوضة',
+            tone: StatusTone.bad,
+          ),
+          _ => PopupMenuButton<void>(
+            key: Key('vehicleMenu-${vehicle.id}'),
+            itemBuilder: (_) => [
+              PopupMenuItem(
+                key: Key('expire-${vehicle.id}'),
+                onTap: () =>
+                    AppScope.of(context)
+                        .setLicenseExpiry(vehicle.id, yesterday),
+                child: const Text('إنهاء الترخيص (تجربة)'),
+              ),
+            ],
+          ),
+        },
+      ),
+    );
+  }
+}
+
+/// Foto der Lizenz; Tippen zeigt es groß.
+class LicensePhotoView extends StatelessWidget {
+  const LicensePhotoView(this.vehicle, {super.key});
+
+  final Vehicle vehicle;
+
+  @override
+  Widget build(BuildContext context) {
+    if (vehicle.licensePhoto == null) {
+      return const Text('لا توجد صورة للترخيص.');
+    }
+    return FutureBuilder(
+      future: AppScope.of(context).licensePhotoOf(vehicle),
+      builder: (context, snap) {
+        final bytes = snap.data;
+        if (bytes == null) {
+          return const SizedBox(
+            height: 80,
+            child: Center(child: CircularProgressIndicator()),
+          );
+        }
+        return GestureDetector(
+          onTap: () => Navigator.of(context).push(
+            MaterialPageRoute<void>(
+              builder: (_) => Scaffold(
+                appBar: AppBar(title: const Text('صورة الترخيص')),
+                body: InteractiveViewer(
+                  child: Center(child: Image.memory(bytes)),
+                ),
+              ),
+            ),
+          ),
+          child: ClipRRect(
+            borderRadius: BorderRadius.circular(12),
+            child: Image.memory(bytes, height: 200, fit: BoxFit.cover),
+          ),
         );
       },
     );
@@ -113,6 +215,8 @@ class _ReviewCard extends StatelessWidget {
             Text(
               'الترخيص ساري حتى ${formatDate(context, vehicle.licenseExpires)}',
             ),
+            const SizedBox(height: 8),
+            LicensePhotoView(vehicle),
             const SizedBox(height: 12),
             Row(
               children: [

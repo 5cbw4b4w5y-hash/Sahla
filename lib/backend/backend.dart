@@ -58,13 +58,28 @@ abstract class Backend extends ChangeNotifier {
     required String plate,
     required int year,
     required DateTime licenseExpires,
+    Uint8List? licensePhoto,
   });
 
-  /// Neue Lizenz eintragen: Fahrzeug geht zurück in die Prüfung.
-  Future<void> renewLicense(String vehicleId, DateTime licenseExpires);
+  /// Neue Lizenz mit Foto eintragen: Fahrzeug geht zurück in die Prüfung.
+  Future<void> renewLicense(
+    String vehicleId,
+    DateTime licenseExpires, {
+    Uint8List? licensePhoto,
+  });
+
+  /// Foto der Lizenz laden (Fahrer selbst oder Verwaltung).
+  Future<Uint8List?> licensePhotoOf(Vehicle vehicle);
 
   // Verwaltung
   Future<List<Vehicle>> vehiclesToReview();
+
+  /// Verwaltung: alle Fahrzeuge.
+  Future<List<Vehicle>> allVehicles();
+
+  /// Verwaltung: Ablaufdatum ändern, ohne neue Prüfung (z. B. zum Testen
+  /// der Sperre das Datum auf gestern setzen).
+  Future<void> setLicenseExpiry(String vehicleId, DateTime date);
   Future<String> driverName(String driverId);
   Future<void> reviewVehicle(
     String vehicleId, {

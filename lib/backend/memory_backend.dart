@@ -1,3 +1,5 @@
+import 'dart:typed_data';
+
 import '../data/city.dart';
 import '../data/vehicle_type.dart';
 import '../models/app_user.dart';
@@ -118,11 +120,15 @@ class MemoryBackend extends Backend {
     required String plate,
     required int year,
     required DateTime licenseExpires,
+    Uint8List? licensePhoto,
   }) async {
+    final id = _id();
+    if (licensePhoto != null) _photos[id] = licensePhoto;
     _vehicles.add(
       Vehicle(
-        id: _id(),
+        id: id,
         driverId: _me.id,
+        licensePhoto: licensePhoto == null ? null : 'mem/$id',
         type: type,
         model: model,
         plate: plate,
@@ -135,13 +141,37 @@ class MemoryBackend extends Backend {
   }
 
   @override
-  Future<void> renewLicense(String vehicleId, DateTime licenseExpires) async {
+  Future<void> renewLicense(
+    String vehicleId,
+    DateTime licenseExpires, {
+    Uint8List? licensePhoto,
+  }) async {
+    if (licensePhoto != null) _photos[vehicleId] = licensePhoto;
     _replaceVehicle(
       vehicleId,
       (v) => v.copyWith(
         licenseExpires: licenseExpires,
         review: ReviewStatus.pending,
+        licensePhoto: licensePhoto == null ? null : 'mem/$vehicleId',
       ),
+    );
+  }
+
+  final _photos = <String, Uint8List>{};
+
+  @override
+  Future<Uint8List?> licensePhotoOf(Vehicle vehicle) async =>
+      _photos[vehicle.id];
+
+  @override
+  Future<List<Vehicle>> allVehicles() async => List.of(_vehicles);
+
+  @override
+  Future<void> setLicenseExpiry(String vehicleId, DateTime date) async {
+    if (_me.role != UserRole.admin) throw StateError('Nur Verwaltung');
+    _replaceVehicle(
+      vehicleId,
+      (v) => v.copyWith(licenseExpires: date, rejectReason: v.rejectReason),
     );
   }
 

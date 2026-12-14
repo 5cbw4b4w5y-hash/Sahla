@@ -1,3 +1,5 @@
+import 'dart:typed_data';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:sahla/backend/memory_backend.dart';
 import 'package:sahla/data/city.dart';
@@ -172,4 +174,37 @@ void main() {
     expect(v.stateOn(now), VehicleState.rejected);
     expect(v.rejectReason, 'الصورة غير واضحة');
   });
+
+  test(
+    'Verwaltung setzt Lizenz auf gestern: Sperre, neue Lizenz mit Foto',
+    () async {
+      await asDriver();
+      await b.addVehicle(
+        type: VehicleType.limousine,
+        model: 'تويوتا كورولا',
+        plate: '1234',
+        year: 2022,
+        licenseExpires: DateTime(2027, 6, 30),
+        licensePhoto: Uint8List.fromList([1, 2, 3]),
+      );
+      final v = (await b.myVehicles()).single;
+      expect(v.licensePhoto, isNotNull);
+
+      await asAdmin();
+      await b.reviewVehicle(v.id, approve: true);
+      await b.setLicenseExpiry(v.id, DateTime(2027, 1, 9));
+      var all = await b.allVehicles();
+      expect(all.single.stateOn(now), VehicleState.frozen);
+
+      await asDriver();
+      await b.renewLicense(
+        v.id,
+        DateTime(2028, 1, 9),
+        licensePhoto: Uint8List.fromList([4, 5]),
+      );
+      final renewed = (await b.myVehicles()).single;
+      expect(renewed.stateOn(now), VehicleState.pending);
+      expect(await b.licensePhotoOf(renewed), [4, 5]);
+    },
+  );
 }
