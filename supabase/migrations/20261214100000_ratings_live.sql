@@ -2,9 +2,9 @@
 
 -- Bewerten nur über rate_trip: Fahrer kommt aus dem angenommenen Angebot,
 -- erst nach der Abholzeit, einmal je Fahrt.
-drop policy if exists "Agentur bewertet" on ratings;
+alter policy "Agentur bewertet" on ratings with check (false);
 
-create function rate_trip(p_request uuid, p_stars int) returns void
+create or replace function rate_trip(p_request uuid, p_stars int) returns void
 language plpgsql security definer set search_path = public as $$
 declare
   r requests;

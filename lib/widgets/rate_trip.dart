@@ -35,7 +35,9 @@ class _RateTripState extends State<RateTrip> {
       _saving = true;
     });
     try {
+      final messenger = ScaffoldMessenger.of(context);
       await AppScope.of(context).rateTrip(widget.requestId, stars);
+      messenger.showSnackBar(const SnackBar(content: Text('تم حفظ التقييم')));
     } catch (_) {
       if (!mounted) return;
       setState(() => _stars = null);

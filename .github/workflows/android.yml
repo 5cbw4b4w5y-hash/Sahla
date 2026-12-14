@@ -94,6 +94,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           SB: ${{ steps.sb.outputs.enabled }}
+          BEFORE: ${{ github.event.before }}
         run: |
           gh release download testversion -p release.json -O prev.json 2>/dev/null || echo '{}' > prev.json
           prev_commit=$(jq -r '.commit // empty' prev.json)
@@ -104,6 +105,11 @@ jobs:
              && [ -n "$prev_commit" ] && git cat-file -e "$prev_commit" 2>/dev/null \
              && git diff --quiet "$prev_commit" HEAD -- pubspec.yaml pubspec.lock android shorebird.yaml assets; then
             mode=patch
+          fi
+          # Nichts an der App geändert (z. B. nur Doku): nichts verschicken.
+          if [ "$mode" = "patch" ] && [ -n "$BEFORE" ] && git cat-file -e "$BEFORE" 2>/dev/null \
+             && git diff --quiet "$BEFORE" HEAD -- lib assets; then
+            mode=none
           fi
           echo "mode=$mode" >> "$GITHUB_OUTPUT"
           echo "prev_build=$prev_build" >> "$GITHUB_OUTPUT"
@@ -148,7 +154,7 @@ jobs:
       # Ohne Shorebird (oder wenn es scheitert): normale APK wie bisher.
       - name: APK bauen
         id: plain
-        if: steps.patch.outcome != 'success' && steps.sbrelease.outcome != 'success'
+        if: steps.mode.outputs.mode != 'none' && steps.patch.outcome != 'success' && steps.sbrelease.outcome != 'success'
         run: |
           flutter build apk --release --build-number="$BUILD" --dart-define=BUILD_NUMBER="$BUILD" $DEFINES
           cp build/app/outputs/flutter-apk/app-release.apk siyaha.apk
@@ -156,7 +162,7 @@ jobs:
           cp build/app/outputs/flutter-apk/app-arm64-v8a-release.apk siyaha-klein.apk
 
       - name: APK zum Herunterladen bereitstellen
-        if: steps.patch.outcome != 'success'
+        if: steps.mode.outputs.mode != 'none' && steps.patch.outcome != 'success'
         uses: actions/upload-artifact@v7
         with:
           name: siyaha-android-apk
@@ -167,7 +173,7 @@ jobs:
       # https://github.com/5cbw4b4w5y-hash/Sahla/releases/download/testversion/siyaha.apk
       # Nach einem Patch bleibt die Installationsdatei gleich.
       - name: Testversion veröffentlichen
-        if: github.event_name != 'pull_request' && steps.patch.outcome != 'success'
+        if: github.event_name != 'pull_request' && steps.mode.outputs.mode != 'none' && steps.patch.outcome != 'success'
         env:
           GH_TOKEN: ${{ github.token }}
           SB_RELEASE: ${{ steps.sbrelease.outcome == 'success' }}
