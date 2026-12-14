@@ -70,6 +70,20 @@ void main() {
     expect(find.byIcon(Icons.star), findsNWidgets(4));
   });
 
+  testWidgets('Gebuchte Fahrt zeigt den Platz für die Live-Karte', (
+    tester,
+  ) async {
+    await tester.pumpWidget(const SiyahaApp());
+    await signIn(tester, const Key('customerButton'), '01012345678');
+    await tester.scrollUntilVisible(find.text('كيف كانت الرحلة؟'), 200);
+    await tester.tap(find.textContaining('وادي الملوك').first);
+    await tester.pumpAndSettle();
+    expect(find.text('مكان السيارة'), findsOneWidget);
+    // Timer der Karte beenden.
+    await tester.tap(find.byType(BackButton));
+    await tester.pumpAndSettle();
+  });
+
   testWidgets('Falsche Handynummer wird abgelehnt', (tester) async {
     await tester.pumpWidget(const SiyahaApp());
     await tester.tap(find.byKey(const Key('providerButton')));

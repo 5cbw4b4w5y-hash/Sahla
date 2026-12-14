@@ -23,7 +23,17 @@ class Offer {
     this.ratingAverage,
     this.ratingCount = 0,
     this.storedCustomerPrice,
+    this.chauffeurId,
+    this.chauffeurName = '',
+    this.chauffeurPhone = '',
+    this.chauffeurIsSelf = false,
   });
+
+  /// Wer fährt (vom Anbieter gewählt).
+  final String? chauffeurId;
+  final String chauffeurName;
+  final String chauffeurPhone;
+  final bool chauffeurIsSelf;
 
   /// Endpreis, wie ihn die Datenbank beim Angebot berechnet hat.
   final int? storedCustomerPrice;
@@ -61,5 +71,10 @@ class Offer {
     createdAt: createdAt,
     ratingAverage: ratingAverage,
     ratingCount: ratingCount,
+    storedCustomerPrice: storedCustomerPrice,
+    chauffeurId: chauffeurId,
+    chauffeurName: chauffeurName,
+    chauffeurPhone: chauffeurPhone,
+    chauffeurIsSelf: chauffeurIsSelf,
   );
 }

@@ -8,6 +8,7 @@ import '../models/app_user.dart';
 import '../models/chauffeur.dart';
 import '../models/offer.dart';
 import '../models/payment.dart';
+import '../models/trip_position.dart';
 import '../models/trip_request.dart';
 import '../models/vehicle.dart';
 
@@ -173,4 +174,11 @@ abstract class Backend extends ChangeNotifier {
     required bool approve,
     String? reason,
   });
+
+  // Live-Karte
+  /// Anbieter: Link für den Fahrer dieser angenommenen Fahrt.
+  Future<String> trackingLink(String requestId);
+
+  /// Agentur/Anbieter: letzte Position, null wenn noch kein Link existiert.
+  Future<TripPosition?> tripPosition(String requestId);
 }

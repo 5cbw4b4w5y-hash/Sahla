@@ -8,6 +8,7 @@ import '../models/app_user.dart';
 import '../models/chauffeur.dart';
 import '../models/offer.dart';
 import '../models/payment.dart';
+import '../models/trip_position.dart';
 import '../models/trip_request.dart';
 import '../models/vehicle.dart';
 import 'backend.dart';
@@ -501,7 +502,10 @@ class SupabaseBackend extends Backend {
   Future<List<Offer>> myOffers() async {
     final rows = await _db
         .from('offers')
-        .select('*, vehicle:vehicles(model, year)')
+        .select(
+          '*, vehicle:vehicles(model, year), '
+          'chauffeur:chauffeurs(name, phone, is_self)',
+        )
         .eq('driver_id', _uid)
         .order('created_at', ascending: false);
     return rows
@@ -517,6 +521,11 @@ class SupabaseBackend extends Backend {
             driverPrice: r['driver_price'] as int,
             status: OfferStatus.values.byName(r['status'] as String),
             createdAt: _date(r['created_at']),
+            chauffeurId: r['chauffeur_id'] as String?,
+            chauffeurName: (r['chauffeur'] as Map?)?['name'] as String? ?? '',
+            chauffeurPhone: (r['chauffeur'] as Map?)?['phone'] as String? ?? '',
+            chauffeurIsSelf:
+                (r['chauffeur'] as Map?)?['is_self'] as bool? ?? false,
           ),
         )
         .toList();
@@ -753,5 +762,33 @@ class SupabaseBackend extends Backend {
         })
         .eq('id', chauffeurId);
     notifyListeners();
+  }
+
+  @override
+  Future<String> trackingLink(String requestId) async {
+    final token = await _db.rpc<String>(
+      'tracking_link',
+      params: {'p_request': requestId},
+    );
+    return '$trackingPageUrl?t=$token';
+  }
+
+  @override
+  Future<TripPosition?> tripPosition(String requestId) async {
+    final r = await _db
+        .from('trip_tracking')
+        .select()
+        .eq('request_id', requestId)
+        .maybeSingle();
+    if (r == null) return null;
+    return TripPosition(
+      started: r['started_at'] != null,
+      ended: r['ended_at'] != null,
+      lat: (r['lat'] as num?)?.toDouble(),
+      lng: (r['lng'] as num?)?.toDouble(),
+      updatedAt: r['updated_at'] == null
+          ? null
+          : _date(r['updated_at']).toLocal(),
+    );
   }
 }

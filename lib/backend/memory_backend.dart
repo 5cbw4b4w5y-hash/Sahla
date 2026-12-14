@@ -6,6 +6,7 @@ import '../models/app_user.dart';
 import '../models/chauffeur.dart';
 import '../models/offer.dart';
 import '../models/payment.dart';
+import '../models/trip_position.dart';
 import '../models/trip_request.dart';
 import '../models/vehicle.dart';
 import 'backend.dart';
@@ -324,6 +325,10 @@ class MemoryBackend extends Backend {
         driverPrice: driverPrice,
         status: OfferStatus.pending,
         createdAt: _clock(),
+        chauffeurId: chauffeur.id,
+        chauffeurName: chauffeur.name,
+        chauffeurPhone: chauffeur.phone,
+        chauffeurIsSelf: chauffeur.isSelf,
         ratingAverage: ratings.isEmpty
             ? null
             : ratings.reduce((a, b) => a + b) / ratings.length,
@@ -533,6 +538,27 @@ class MemoryBackend extends Backend {
       ),
     );
   }
+
+  final _positions = <String, TripPosition>{};
+
+  /// Für Tests und Vorschau: Position setzen.
+  void setPosition(String requestId, TripPosition p) {
+    _positions[requestId] = p;
+    notifyListeners();
+  }
+
+  @override
+  Future<String> trackingLink(String requestId) async {
+    _positions.putIfAbsent(
+      requestId,
+      () => const TripPosition(started: false, ended: false),
+    );
+    return '$trackingPageUrl?t=demo-$requestId';
+  }
+
+  @override
+  Future<TripPosition?> tripPosition(String requestId) async =>
+      _positions[requestId];
 
   /// Beispieldaten: zwei Fahrer mit Bewertungen, eine offene Anfrage
   /// mit zwei Angeboten. So sieht man sofort, wie es aussehen wird.

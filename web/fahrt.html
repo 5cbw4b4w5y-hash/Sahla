@@ -1,0 +1,116 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>سياحة: الرحلة</title>
+<style>
+  body { margin: 0; font-family: system-ui, sans-serif; background: #E7F6F8; color: #242D30; }
+  main { max-width: 480px; margin: 0 auto; padding: 24px 16px; }
+  h1 { color: #007080; font-size: 26px; margin: 0 0 16px; }
+  .card { background: #fff; border-radius: 16px; padding: 16px; margin-bottom: 16px; }
+  .muted { color: #5A676B; }
+  button { width: 100%; height: 64px; border: 0; border-radius: 14px; font-size: 20px; font-weight: bold; }
+  #start { background: #007080; color: #fff; }
+  #stop { background: #fff; color: #9B2C2C; border: 2px solid #9B2C2C; margin-top: 12px; }
+  #status { font-size: 18px; margin: 12px 0; }
+  [hidden] { display: none !important; }
+</style>
+</head>
+<body>
+<main>
+  <h1>سياحة</h1>
+  <div class="card" id="trip"><span class="muted">جارٍ التحميل…</span></div>
+  <div id="status"></div>
+  <button id="start" hidden>بدء الرحلة</button>
+  <button id="stop" hidden>إنهاء الرحلة</button>
+  <p class="muted" id="hint" hidden>اترك هذه الصفحة مفتوحة أثناء الرحلة. يتم إرسال موقعك للشركة حتى تضغط "إنهاء الرحلة" فقط.</p>
+</main>
+<script>
+// Seite für den Fahrer: Standort nur während der Fahrt an die Agentur.
+const URL_ = 'https://cxbkxskzzoqqeaqhfkpl.supabase.co';
+const KEY = 'sb_publishable_QPotPyzg2sVGbf56MYXSAA_yaKh0f_Y';
+const token = new URLSearchParams(location.search).get('t');
+const $ = (id) => document.getElementById(id);
+let watchId = null, lastSent = 0, wakeLock = null;
+
+async function rpc(name, body) {
+  const r = await fetch(`${URL_}/rest/v1/rpc/${name}`, {
+    method: 'POST',
+    headers: { apikey: KEY, 'Content-Type': 'application/json' },
+    body: JSON.stringify(body),
+  });
+  if (!r.ok) throw new Error(await r.text());
+  const text = await r.text();
+  return text ? JSON.parse(text) : null;
+}
+
+function setStatus(t) { $('status').textContent = t; }
+
+function showRunning(running) {
+  $('start').hidden = running;
+  $('stop').hidden = !running;
+  $('hint').hidden = !running;
+}
+
+async function send(pos, end) {
+  await rpc('track_update', {
+    p_token: token,
+    p_lat: pos ? pos.coords.latitude : null,
+    p_lng: pos ? pos.coords.longitude : null,
+    p_end: !!end,
+  });
+}
+
+function start() {
+  if (!navigator.geolocation) { setStatus('هذا المتصفح لا يدعم تحديد الموقع.'); return; }
+  setStatus('اسمح بتحديد الموقع عندما يطلب المتصفح ذلك.');
+  watchId = navigator.geolocation.watchPosition(async (pos) => {
+    const now = Date.now();
+    if (now - lastSent < 10000) return;
+    lastSent = now;
+    try { await send(pos, false); setStatus('الرحلة جارية. آخر تحديث ' + new Date().toLocaleTimeString('ar-EG')); }
+    catch (e) { setStatus('تعذر الإرسال، سنحاول مرة أخرى.'); }
+  }, () => setStatus('لم يتم السماح بتحديد الموقع. فعّله من إعدادات المتصفح.'),
+  { enableHighAccuracy: true, maximumAge: 5000 });
+  showRunning(true);
+  if ('wakeLock' in navigator) navigator.wakeLock.request('screen').then((l) => wakeLock = l).catch(() => {});
+}
+
+async function stop() {
+  if (watchId !== null) navigator.geolocation.clearWatch(watchId);
+  watchId = null;
+  try { await send(null, true); } catch (e) {}
+  if (wakeLock) wakeLock.release();
+  showRunning(false);
+  $('start').hidden = true;
+  setStatus('انتهت الرحلة.');
+}
+
+async function load() {
+  if (!token) { $('trip').textContent = 'الرابط غير صحيح.'; return; }
+  try {
+    const info = await rpc('track_info', { p_token: token });
+    if (!info) { $('trip').textContent = 'الرابط غير صحيح.'; return; }
+    const d = new Date(info.pickup_at);
+    $('trip').innerHTML = '';
+    const lines = [
+      ['من', info.from], ['إلى', info.to],
+      ['الموعد', d.toLocaleString('ar-EG', { numberingSystem: 'latn', dateStyle: 'medium', timeStyle: 'short' })],
+    ];
+    for (const [k, v] of lines) {
+      const p = document.createElement('div');
+      p.textContent = k + ': ' + v;
+      $('trip').appendChild(p);
+    }
+    if (info.ended) { setStatus('انتهت هذه الرحلة.'); return; }
+    $('start').hidden = false;
+  } catch (e) { $('trip').textContent = 'تعذر التحميل. تأكد من الإنترنت وأعد فتح الرابط.'; }
+}
+
+$('start').onclick = start;
+$('stop').onclick = stop;
+load();
+</script>
+</body>
+</html>

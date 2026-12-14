@@ -266,4 +266,12 @@ void main() {
       expect(c2.canDrive(VehicleType.van16, DateTime(2027, 2, 2)), isFalse);
     },
   );
+
+  test('Live-Karte: Link für den Fahrer, Position für die Agentur', () async {
+    await asDriver();
+    final link = await b.trackingLink('r1');
+    expect(link, contains('fahrt.html?t='));
+    final p = await b.tripPosition('r1');
+    expect(p!.started, isFalse);
+  });
 }
