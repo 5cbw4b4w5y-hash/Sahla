@@ -49,7 +49,7 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('تأكيد'));
     await tester.pumpAndSettle();
-    expect(find.text('siyaha@instapay'), findsOneWidget);
+    expect(find.text('الدفع عبر إنستاباي'), findsOneWidget);
     await tester.tap(find.byKey(const Key('reportPayment')));
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const Key('confirmReport')));

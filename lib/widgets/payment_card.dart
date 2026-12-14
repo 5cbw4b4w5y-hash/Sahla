@@ -1,5 +1,6 @@
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 import '../app_scope.dart';
 import '../models/payment.dart';
@@ -99,7 +100,17 @@ class _PayTargets extends StatelessWidget {
         return Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            if ((info.instapay ?? '').isNotEmpty)
+            if ((info.instapay ?? '').startsWith('http'))
+              OutlinedButton.icon(
+                key: const Key('instapayLink'),
+                icon: const Icon(Icons.open_in_new),
+                label: const Text('الدفع عبر إنستاباي'),
+                onPressed: () => launchUrl(
+                  Uri.parse(info.instapay!),
+                  mode: LaunchMode.externalApplication,
+                ),
+              )
+            else if ((info.instapay ?? '').isNotEmpty)
               _CopyRow(label: PayMethod.instapay.label, value: info.instapay!),
             if ((info.wallet ?? '').isNotEmpty)
               _CopyRow(label: PayMethod.wallet.label, value: info.wallet!),

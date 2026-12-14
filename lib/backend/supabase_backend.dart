@@ -13,6 +13,9 @@ import 'backend.dart';
 /// supabase/migrations/20261213000000_init.sql
 ///
 /// Testphase: Anmeldung ohne SMS (anonym + Profil mit Handynummer).
+/// InstaPay-Zahlungslink (Sherif, 14.12.2026).
+const defaultInstapayLink = 'https://ipn.eg/S/dreamguide2/instapay/5fRUWT';
+
 class SupabaseBackend extends Backend {
   SupabaseBackend(this._db);
 
@@ -541,8 +544,10 @@ class SupabaseBackend extends Backend {
         .from('settings')
         .select('pay_instapay, pay_wallet')
         .maybeSingle();
+    final instapay = row?['pay_instapay'] as String?;
     return PayInfo(
-      instapay: row?['pay_instapay'] as String?,
+      // Bis der Link in den Einstellungen steht: Sherifs InstaPay-Link.
+      instapay: (instapay ?? '').isEmpty ? defaultInstapayLink : instapay,
       wallet: row?['pay_wallet'] as String?,
     );
   }

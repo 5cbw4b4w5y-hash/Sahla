@@ -31,7 +31,7 @@ class MemoryBackend extends Backend {
 
   /// Beispiel-Zahlungsdaten.
   PayInfo payInfoValue = const PayInfo(
-    instapay: 'siyaha@instapay',
+    instapay: 'https://ipn.eg/S/example/instapay/demo',
     wallet: '01000000000',
   );
 
