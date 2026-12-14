@@ -139,11 +139,11 @@ jobs:
         continue-on-error: true
         run: |
           # Flutter-Version von Shorebird (kann eine Stufe hinter unserer liegen).
-          shorebird release android --artifact apk --split-per-abi -- \
+          # Shorebird kann keine geteilten APKs: eine Datei für alle Handys.
+          shorebird release android --artifact apk -- \
             --build-number="$BUILD" --dart-define=BUILD_NUMBER="$BUILD" $DEFINES
-          cp build/app/outputs/flutter-apk/app-arm64-v8a-release.apk siyaha.apk
-          cp build/app/outputs/flutter-apk/app-arm64-v8a-release.apk siyaha-klein.apk
-          cp build/app/outputs/flutter-apk/app-armeabi-v7a-release.apk siyaha-32bit.apk
+          cp build/app/outputs/flutter-apk/app-release.apk siyaha.apk
+          cp build/app/outputs/flutter-apk/app-release.apk siyaha-klein.apk
 
       # Ohne Shorebird (oder wenn es scheitert): normale APK wie bisher.
       - name: APK bauen
