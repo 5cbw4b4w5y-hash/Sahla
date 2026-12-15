@@ -162,6 +162,14 @@ class SupabaseBackend extends Backend {
     String? nationalId,
   }) async {
     if (_db.auth.currentUser == null) await _db.auth.signInAnonymously();
+    // Gleiche Nummer und Rolle schon bekannt: Daten des alten Kontos
+    // übernehmen (Testphase ohne SMS-Code).
+    try {
+      await _db.rpc<bool>(
+        'claim_profile',
+        params: {'p_phone': phone, 'p_role': role.name},
+      );
+    } catch (_) {}
     final row = await _db
         .from('profiles')
         .upsert({
