@@ -160,6 +160,15 @@ void main() {
     expect(UpdateChecker.isNewer('{}', 1), isFalse);
   });
 
+  testWidgets('Link aus WhatsApp öffnet die Fahrt in der App', (tester) async {
+    await tester.pumpWidget(const SiyahaApp());
+    await tester.pumpAndSettle();
+    await tester.binding.handlePushRoute('/fahrt?t=demo-demo-r1');
+    await tester.pumpAndSettle();
+    expect(find.text('الرحلة'), findsOneWidget);
+    expect(find.byKey(const Key('tripStart')), findsOneWidget);
+  });
+
   test('MemoryBackend ohne Beispieldaten ist leer', () async {
     final b = MemoryBackend(withDemoData: false);
     expect(await b.vehiclesToReview(), isEmpty);

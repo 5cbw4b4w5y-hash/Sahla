@@ -42,3 +42,7 @@ final digitInput = <TextInputFormatter>[
         newValue.copyWith(text: westernDigits(newValue.text)),
   ),
 ];
+
+/// Uhrzeit als HH:mm mit westlichen Ziffern.
+String formatTime(DateTime t) =>
+    '${t.hour.toString().padLeft(2, '0')}:${t.minute.toString().padLeft(2, '0')}';

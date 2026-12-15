@@ -12,6 +12,7 @@
   .muted { color: #5A676B; }
   button { width: 100%; height: 64px; border: 0; border-radius: 14px; font-size: 20px; font-weight: bold; }
   #start { background: #007080; color: #fff; }
+  #app { display: block; text-align: center; line-height: 56px; height: 56px; border-radius: 14px; background: #CDE6EA; color: #007080; font-size: 18px; font-weight: bold; text-decoration: none; margin-bottom: 16px; }
   #stop { background: #fff; color: #9B2C2C; border: 2px solid #9B2C2C; margin-top: 12px; }
   #status { font-size: 18px; margin: 12px 0; }
   [hidden] { display: none !important; }
@@ -20,6 +21,7 @@
 <body>
 <main>
   <h1>سياحة</h1>
+  <a id="app" href="#" hidden>فتح في تطبيق سياحة</a>
   <div class="card" id="trip"><span class="muted">جارٍ التحميل…</span></div>
   <div id="status"></div>
   <button id="start" hidden>بدء الرحلة</button>
@@ -65,6 +67,7 @@ async function send(pos, end) {
 function start() {
   if (!navigator.geolocation) { setStatus('هذا المتصفح لا يدعم تحديد الموقع.'); return; }
   setStatus('اسمح بتحديد الموقع عندما يطلب المتصفح ذلك.');
+  $('app').hidden = true;
   watchId = navigator.geolocation.watchPosition(async (pos) => {
     const now = Date.now();
     if (now - lastSent < 10000) return;
@@ -108,6 +111,20 @@ async function load() {
   } catch (e) { $('trip').textContent = 'تعذر التحميل. تأكد من الإنترنت وأعد فتح الرابط.'; }
 }
 
+// Android mit installierter App: Knopf öffnet die Fahrt in der App.
+// Ohne App bleibt der Browser auf dieser Seite (Fallback-Adresse).
+function appButton() {
+  const q = new URLSearchParams(location.search);
+  if (!token || q.get('web') || !/Android/i.test(navigator.userAgent)) return;
+  q.set('web', '1');
+  const back = location.origin + location.pathname + '?' + q.toString();
+  $('app').href = 'intent://app/fahrt?t=' + encodeURIComponent(token) +
+    '#Intent;scheme=siyaha;package=com.sahla.app;S.browser_fallback_url=' +
+    encodeURIComponent(back) + ';end';
+  $('app').hidden = false;
+}
+
+appButton();
 $('start').onclick = start;
 $('stop').onclick = stop;
 load();

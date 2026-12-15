@@ -10,6 +10,7 @@ import 'models/app_user.dart';
 import 'screens/admin/admin_home_screen.dart';
 import 'screens/customer/customer_home_screen.dart';
 import 'screens/driver/driver_home_screen.dart';
+import 'screens/trip_driver_screen.dart';
 import 'screens/welcome_screen.dart';
 import 'services/update_checker.dart';
 import 'theme/app_theme.dart';
@@ -115,6 +116,20 @@ class _SiyahaAppState extends State<SiyahaApp> with WidgetsBindingObserver {
         UserRole.admin => const AdminHomeScreen(),
         null => const WelcomeScreen(),
       },
+      onGenerateRoute: _route,
+    );
+  }
+
+  /// Link aus WhatsApp: siyaha://app/fahrt?t=TOKEN öffnet die Fahrt.
+  Route<void>? _route(RouteSettings settings) {
+    final uri = Uri.tryParse(settings.name ?? '');
+    final token = uri?.queryParameters['t'];
+    if (uri == null || uri.path != '/fahrt' || token == null || token.isEmpty) {
+      return null;
+    }
+    return MaterialPageRoute(
+      settings: settings,
+      builder: (_) => TripDriverScreen(token: token),
     );
   }
 }

@@ -589,6 +589,45 @@ class MemoryBackend extends Backend {
     return '$trackingPageUrl?t=demo-$requestId';
   }
 
+  String? _requestOfToken(String token) =>
+      token.startsWith('demo-') ? token.substring(5) : null;
+
+  @override
+  Future<Map<String, dynamic>?> trackInfo(String token) async {
+    final id = _requestOfToken(token);
+    final r = id == null ? null : await requestById(id);
+    if (r == null) return null;
+    final p = _positions[r.id];
+    return {
+      'from': r.from,
+      'to': r.to,
+      'pickup_at': r.pickupAt.toIso8601String(),
+      'started': p?.started ?? false,
+      'ended': p?.ended ?? false,
+    };
+  }
+
+  @override
+  Future<void> trackUpdate(
+    String token, {
+    double? lat,
+    double? lng,
+    bool end = false,
+  }) async {
+    final id = _requestOfToken(token);
+    if (id == null) throw StateError('unknown');
+    final old = _positions[id];
+    _positions[id] = TripPosition(
+      started: true,
+      ended: end,
+      lat: lat ?? old?.lat,
+      lng: lng ?? old?.lng,
+      updatedAt: _clock(),
+      startedAt: old?.startedAt ?? _clock(),
+    );
+    notifyListeners();
+  }
+
   @override
   Future<TripPosition?> tripPosition(String requestId) async =>
       _positions[requestId];

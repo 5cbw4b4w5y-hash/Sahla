@@ -851,4 +851,23 @@ class SupabaseBackend extends Backend {
           : _date(r['updated_at']).toLocal(),
     );
   }
+
+  @override
+  Future<Map<String, dynamic>?> trackInfo(String token) async {
+    final r = await _db.rpc<dynamic>('track_info', params: {'p_token': token});
+    return r == null ? null : Map<String, dynamic>.from(r as Map);
+  }
+
+  @override
+  Future<void> trackUpdate(
+    String token, {
+    double? lat,
+    double? lng,
+    bool end = false,
+  }) async {
+    await _db.rpc<void>(
+      'track_update',
+      params: {'p_token': token, 'p_lat': lat, 'p_lng': lng, 'p_end': end},
+    );
+  }
 }

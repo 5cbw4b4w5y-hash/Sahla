@@ -1,6 +1,9 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
     <!-- Internet für die Prüfung auf neue Versionen -->
     <uses-permission android:name="android.permission.INTERNET"/>
+    <!-- Standort nur während einer Fahrt (Live-Karte für die Agentur) -->
+    <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION"/>
+    <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION"/>
     <application
         android:label="سياحة"
         android:name="${applicationName}"
@@ -25,6 +28,14 @@
             <intent-filter>
                 <action android:name="android.intent.action.MAIN"/>
                 <category android:name="android.intent.category.LAUNCHER"/>
+            </intent-filter>
+            <!-- Link aus WhatsApp: siyaha://app/fahrt?t=CODE öffnet die Fahrt.
+                 Die Seite fahrt.html leitet hierher, wenn die App installiert ist. -->
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW"/>
+                <category android:name="android.intent.category.DEFAULT"/>
+                <category android:name="android.intent.category.BROWSABLE"/>
+                <data android:scheme="siyaha" android:host="app"/>
             </intent-filter>
         </activity>
         <!-- Don't delete the meta-data below.

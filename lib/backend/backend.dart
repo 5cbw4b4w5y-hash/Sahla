@@ -187,4 +187,15 @@ abstract class Backend extends ChangeNotifier {
 
   /// Agentur/Anbieter: letzte Position, null wenn noch kein Link existiert.
   Future<TripPosition?> tripPosition(String requestId);
+
+  /// Fahrer-Ansicht über den Link (ohne Konto): Fahrt zum Code.
+  Future<Map<String, dynamic>?> trackInfo(String token);
+
+  /// Position senden; [end] beendet die Fahrt.
+  Future<void> trackUpdate(
+    String token, {
+    double? lat,
+    double? lng,
+    bool end = false,
+  });
 }
