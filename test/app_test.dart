@@ -84,6 +84,28 @@ void main() {
     await tester.pumpAndSettle();
   });
 
+  testWidgets(
+    'Nach dem Abmelden: Anmelden mit der Nummer, Daten sind wieder da',
+    (tester) async {
+      await tester.pumpWidget(const SiyahaApp());
+      await signIn(tester, const Key('customerButton'), '01012345678');
+      expect(find.text('عروض: 2'), findsOneWidget);
+      await tester.tap(find.byIcon(Icons.logout));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('confirmSignOut')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('haveAccount')));
+      await tester.pumpAndSettle();
+      await tester.enterText(
+        find.byKey(const Key('loginPhone')),
+        '01012345678',
+      );
+      await tester.tap(find.byKey(const Key('loginButton')));
+      await tester.pumpAndSettle();
+      expect(find.text('عروض: 2'), findsOneWidget);
+    },
+  );
+
   testWidgets('Falsche Handynummer wird abgelehnt', (tester) async {
     await tester.pumpWidget(const SiyahaApp());
     await tester.tap(find.byKey(const Key('providerButton')));

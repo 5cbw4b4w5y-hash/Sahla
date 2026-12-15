@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../models/app_user.dart';
 import '../theme/app_colors.dart';
+import 'phone_login_screen.dart';
 import 'sign_in_screen.dart';
 
 /// Erster Bildschirm: Wer bist du?
@@ -71,7 +72,21 @@ class _WelcomeScreenState extends State<WelcomeScreen> {
                 label: const Text('أنا سائق أو صاحب سيارة'),
                 onPressed: () => _open(UserRole.driver),
               ),
-              const SizedBox(height: 24),
+              const SizedBox(height: 8),
+              TextButton(
+                key: const Key('haveAccount'),
+                style: TextButton.styleFrom(
+                  minimumSize: const Size.fromHeight(56),
+                  textStyle: const TextStyle(fontSize: 18),
+                ),
+                onPressed: () => Navigator.of(context).push(
+                  MaterialPageRoute<void>(
+                    builder: (_) => const PhoneLoginScreen(),
+                  ),
+                ),
+                child: const Text('لدي حساب: دخول برقم الموبايل'),
+              ),
+              const SizedBox(height: 16),
             ],
           ),
         ),

@@ -106,6 +106,15 @@ class MemoryBackend extends Backend {
   }
 
   @override
+  Future<AppUser?> signInWithPhone(String phone) async {
+    final found = _users.values.where((u) => u.phone == phone).toList();
+    if (found.isEmpty) return null;
+    _user = found.last;
+    notifyListeners();
+    return _user;
+  }
+
+  @override
   Future<void> signOut() async {
     _user = null;
     notifyListeners();

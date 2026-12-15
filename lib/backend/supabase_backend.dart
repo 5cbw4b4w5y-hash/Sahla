@@ -195,6 +195,22 @@ class SupabaseBackend extends Backend {
   }
 
   @override
+  Future<AppUser?> signInWithPhone(String phone) async {
+    if (_db.auth.currentUser == null) await _db.auth.signInAnonymously();
+    final role = await _db.rpc<String?>(
+      'login_with_phone',
+      params: {'p_phone': phone},
+    );
+    if (role == null) return null;
+    final row = await _db.from('profiles').select().eq('id', _uid).single();
+    _user = _profile(row);
+    await _loadSettings();
+    _listen();
+    notifyListeners();
+    return _user;
+  }
+
+  @override
   Future<void> signOut() async {
     await _channel?.unsubscribe();
     _channel = null;

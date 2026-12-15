@@ -50,6 +50,9 @@ abstract class Backend extends ChangeNotifier {
     String? nationalId,
   });
 
+  /// Wieder anmelden nur mit der Nummer. Null, wenn die Nummer unbekannt ist.
+  Future<AppUser?> signInWithPhone(String phone);
+
   Future<void> signOut();
 
   // Fahrzeuge
