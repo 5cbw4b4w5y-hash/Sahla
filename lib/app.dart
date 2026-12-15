@@ -12,6 +12,7 @@ import 'screens/customer/customer_home_screen.dart';
 import 'screens/driver/driver_home_screen.dart';
 import 'screens/trip_driver_screen.dart';
 import 'screens/welcome_screen.dart';
+import 'services/push.dart';
 import 'services/update_checker.dart';
 import 'theme/app_theme.dart';
 
@@ -52,7 +53,12 @@ class _SiyahaAppState extends State<SiyahaApp> with WidgetsBindingObserver {
       ),
     );
     WidgetsBinding.instance.addPostFrameCallback((_) => _checkForUpdate());
+    _backend.addListener(_registerPush);
+    _registerPush();
   }
+
+  /// Gerät für Push anmelden, sobald jemand angemeldet ist.
+  void _registerPush() => Push.register(_backend);
 
   /// Hinweis auf eine neuere Testversion (nur Android-Testbauten).
   Future<void> _checkForUpdate() async {
@@ -91,6 +97,7 @@ class _SiyahaAppState extends State<SiyahaApp> with WidgetsBindingObserver {
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
+    _backend.removeListener(_registerPush);
     _notices?.cancel();
     super.dispose();
   }

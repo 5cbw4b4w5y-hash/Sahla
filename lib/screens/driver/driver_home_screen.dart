@@ -1,6 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
-import '../../widgets/sign_out_button.dart';
+import '../../widgets/account_menu.dart';
 import 'chauffeurs_tab.dart';
 import 'my_offers_tab.dart';
 import 'my_vehicles_tab.dart';
@@ -18,7 +18,7 @@ class DriverHomeScreen extends StatelessWidget {
         appBar: AppBar(
           title: const Text('سياحة'),
           automaticallyImplyLeading: false,
-          actions: const [SignOutButton()],
+          actions: const [AccountMenu()],
           bottom: const TabBar(
             labelColor: Colors.white,
             unselectedLabelColor: Color(0xFFB7DDE3),

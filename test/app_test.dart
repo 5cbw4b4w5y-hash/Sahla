@@ -90,7 +90,9 @@ void main() {
       await tester.pumpWidget(const SiyahaApp());
       await signIn(tester, const Key('customerButton'), '01012345678');
       expect(find.text('عروض: 2'), findsOneWidget);
-      await tester.tap(find.byIcon(Icons.logout));
+      await tester.tap(find.byKey(const Key('accountMenu')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('تسجيل الخروج').last);
       await tester.pumpAndSettle();
       await tester.tap(find.byKey(const Key('confirmSignOut')));
       await tester.pumpAndSettle();
@@ -143,6 +145,24 @@ void main() {
     await tester.pumpWidget(const SiyahaApp());
     await signIn(tester, const Key('providerButton'), '01198765432');
     expect(find.textContaining('لا توجد سيارة جاهزة'), findsOneWidget);
+  });
+
+  testWidgets('Konto löschen: danach ist die Nummer unbekannt', (tester) async {
+    await tester.pumpWidget(const SiyahaApp());
+    await signIn(tester, const Key('providerButton'), '01155554444');
+    await tester.tap(find.byKey(const Key('accountMenu')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('حذف الحساب'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('confirmDelete')));
+    await tester.pumpAndSettle();
+    expect(find.text('تم حذف الحساب.'), findsOneWidget);
+    await tester.tap(find.byKey(const Key('haveAccount')));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byKey(const Key('loginPhone')), '01155554444');
+    await tester.tap(find.byKey(const Key('loginButton')));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('غير مسجل'), findsOneWidget);
   });
 
   test('Passendes Fahrzeug für die Gruppengröße', () {

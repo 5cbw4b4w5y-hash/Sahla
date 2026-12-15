@@ -120,6 +120,43 @@ class MemoryBackend extends Backend {
     notifyListeners();
   }
 
+  /// Geräte je Nutzer (nur für Tests sichtbar).
+  final Map<String, String> pushTokens = {};
+
+  @override
+  Future<void> registerPushToken(String token) async =>
+      pushTokens[token] = _me.id;
+
+  @override
+  Future<void> removePushToken(String token) async => pushTokens.remove(token);
+
+  @override
+  Future<String> deleteAccount() async {
+    final me = _me;
+    final now = _clock();
+    final busy = _requests.any(
+      (r) =>
+          r.status == RequestStatus.booked &&
+          r.pickupAt.isAfter(now) &&
+          (r.customerId == me.id ||
+              _offers.any(
+                (o) =>
+                    o.requestId == r.id &&
+                    o.driverId == me.id &&
+                    o.status == OfferStatus.accepted,
+              )),
+    );
+    if (busy) return 'trips';
+    _vehicles.removeWhere((v) => v.driverId == me.id);
+    _requests.removeWhere((r) => r.customerId == me.id);
+    _offers.removeWhere((o) => o.driverId == me.id);
+    _users.remove(me.id);
+    pushTokens.removeWhere((_, id) => id == me.id);
+    _user = null;
+    notifyListeners();
+    return 'ok';
+  }
+
   @override
   Future<List<Vehicle>> myVehicles() async =>
       _vehicles.where((v) => v.driverId == _me.id).toList();

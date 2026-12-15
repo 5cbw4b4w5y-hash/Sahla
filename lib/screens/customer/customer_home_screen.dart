@@ -6,7 +6,7 @@ import '../../models/trip_request.dart';
 import '../../widgets/async_view.dart';
 import '../../widgets/rate_trip.dart';
 import '../../widgets/request_summary.dart';
-import '../../widgets/sign_out_button.dart';
+import '../../widgets/account_menu.dart';
 import '../../widgets/status_chip.dart';
 import 'new_request_screen.dart';
 import 'request_offers_screen.dart';
@@ -22,7 +22,7 @@ class CustomerHomeScreen extends StatelessWidget {
       appBar: AppBar(
         title: const Text('طلباتي'),
         automaticallyImplyLeading: false,
-        actions: const [SignOutButton()],
+        actions: const [AccountMenu()],
       ),
       floatingActionButton: FloatingActionButton.extended(
         key: const Key('newRequest'),

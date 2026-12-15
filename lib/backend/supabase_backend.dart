@@ -211,6 +211,43 @@ class SupabaseBackend extends Backend {
   }
 
   @override
+  Future<void> registerPushToken(String token) async {
+    if (_db.auth.currentUser == null) return;
+    await _db.from('push_tokens').upsert({
+      'token': token,
+      'user_id': _uid,
+      'updated_at': DateTime.now().toUtc().toIso8601String(),
+    });
+  }
+
+  @override
+  Future<void> removePushToken(String token) async {
+    if (_db.auth.currentUser == null) return;
+    await _db.from('push_tokens').delete().eq('token', token);
+  }
+
+  @override
+  Future<String> deleteAccount() async {
+    final check = await _db.rpc<String>(
+      'delete_my_account',
+      params: {'p_check_only': true},
+    );
+    if (check != 'ok') return check;
+    // Lizenzfotos zuerst, danach kann der Nutzer sie nicht mehr erreichen.
+    try {
+      final bucket = _db.storage.from('licenses');
+      final files = await bucket.list(path: _uid);
+      if (files.isNotEmpty) {
+        await bucket.remove([for (final f in files) '$_uid/${f.name}']);
+      }
+    } catch (_) {}
+    final result = await _db.rpc<String>('delete_my_account');
+    if (result != 'ok') return result;
+    await signOut();
+    return result;
+  }
+
+  @override
   Future<void> signOut() async {
     await _channel?.unsubscribe();
     _channel = null;

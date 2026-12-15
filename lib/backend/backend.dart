@@ -55,6 +55,16 @@ abstract class Backend extends ChangeNotifier {
 
   Future<void> signOut();
 
+  /// Gerät für Push-Benachrichtigungen beim angemeldeten Nutzer eintragen.
+  Future<void> registerPushToken(String token);
+
+  /// Gerät austragen (beim Abmelden).
+  Future<void> removePushToken(String token);
+
+  /// Konto mit allen Daten löschen. Ergebnis: ok, trips (gebuchte Fahrt
+  /// steht bevor) oder payments (Zahlung noch nicht abgeschlossen).
+  Future<String> deleteAccount();
+
   // Fahrzeuge
   Future<List<Vehicle>> myVehicles();
   Future<void> addVehicle({

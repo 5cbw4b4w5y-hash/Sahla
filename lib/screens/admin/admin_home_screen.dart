@@ -7,7 +7,7 @@ import '../../models/chauffeur.dart';
 import '../../models/vehicle.dart';
 import '../../widgets/async_view.dart';
 import '../../widgets/formatting.dart';
-import '../../widgets/sign_out_button.dart';
+import '../../widgets/account_menu.dart';
 import '../../widgets/status_chip.dart';
 import 'payments_tab.dart';
 
@@ -23,7 +23,7 @@ class AdminHomeScreen extends StatelessWidget {
         appBar: AppBar(
           title: const Text('الإدارة'),
           automaticallyImplyLeading: false,
-          actions: const [SignOutButton()],
+          actions: const [AccountMenu()],
           bottom: const TabBar(
             tabs: [
               Tab(text: 'السيارات'),
