@@ -122,6 +122,27 @@ class MemoryBackend extends Backend {
     notifyListeners();
   }
 
+  /// Für Tests: persönliche PINs je Nummer.
+  @override
+  bool pinsActive = false;
+  final Map<String, String> pins = {};
+
+  @override
+  Future<bool> hasPin(String phone) async => pins.containsKey(phone);
+
+  @override
+  Future<String> verifyPin(String phone, String pin) async {
+    final p = pins[phone];
+    if (p == null) return 'none';
+    return p == pin ? 'ok' : 'wrong';
+  }
+
+  @override
+  Future<bool> setMyPin(String pin) async {
+    pins[_me.phone] = pin;
+    return true;
+  }
+
   /// Für Tests: Verwaltungs-PIN.
   String adminPin = '123456';
 

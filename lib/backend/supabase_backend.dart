@@ -212,6 +212,27 @@ class SupabaseBackend extends Backend {
   }
 
   @override
+  bool get pinsActive => true;
+
+  @override
+  Future<bool> hasPin(String phone) async {
+    if (_db.auth.currentUser == null) await _db.auth.signInAnonymously();
+    try {
+      return await _db.rpc<bool>('has_pin', params: {'p_phone': phone});
+    } catch (_) {
+      return false; // Datenbank noch ohne PIN-Funktion
+    }
+  }
+
+  @override
+  Future<String> verifyPin(String phone, String pin) =>
+      _db.rpc<String>('verify_pin', params: {'p_phone': phone, 'p_pin': pin});
+
+  @override
+  Future<bool> setMyPin(String pin) =>
+      _db.rpc<bool>('set_my_pin', params: {'p_pin': pin});
+
+  @override
   Future<bool> adminUnlock(String pin) async {
     if (_db.auth.currentUser == null) await _db.auth.signInAnonymously();
     try {

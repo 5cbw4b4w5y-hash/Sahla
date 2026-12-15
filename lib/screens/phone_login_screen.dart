@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import '../app_scope.dart';
 import '../widgets/admin_pin.dart';
 import '../widgets/confirm_phone.dart';
+import '../widgets/user_pin.dart';
 import '../models/app_user.dart';
 import '../widgets/formatting.dart';
 import 'admin/admin_home_screen.dart';
@@ -34,6 +35,7 @@ class _PhoneLoginScreenState extends State<PhoneLoginScreen> {
     if (!_form.currentState!.validate()) return;
     final phone = westernDigits(_phone.text.trim());
     if (!await confirmPhone(context, phone) || !mounted) return;
+    if (!await checkUserPin(context, phone) || !mounted) return;
     setState(() {
       _busy = true;
       _error = null;

@@ -207,6 +207,44 @@ void main() {
     expect(b.currentUser?.role, UserRole.admin);
   });
 
+  testWidgets('PIN: neue Nutzer wählen sie, Wiederanmeldung braucht sie', (
+    tester,
+  ) async {
+    final b = MemoryBackend()..pinsActive = true;
+    await tester.pumpWidget(SiyahaApp(backend: b));
+    await signIn(tester, const Key('providerButton'), '01166667777');
+    expect(find.text('رمز سري لحسابك'), findsOneWidget);
+    await tester.enterText(find.byKey(const Key('newPin')), '4321');
+    await tester.enterText(find.byKey(const Key('newPinAgain')), '4321');
+    await tester.tap(find.byKey(const Key('savePin')));
+    await tester.pumpAndSettle();
+    expect(b.pins['01166667777'], '4321');
+    expect(find.text('رمز سري لحسابك'), findsNothing);
+
+    await tester.tap(find.byKey(const Key('accountMenu')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('تسجيل الخروج').last);
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('confirmSignOut')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('haveAccount')));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byKey(const Key('loginPhone')), '01166667777');
+    await tester.tap(find.byKey(const Key('loginButton')));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byKey(const Key('userPin')), '1111');
+    await tester.tap(find.byKey(const Key('userPinOk')));
+    await tester.pumpAndSettle();
+    expect(find.text('الرمز غير صحيح.'), findsOneWidget);
+    expect(b.currentUser, isNull);
+    await tester.tap(find.byKey(const Key('loginButton')));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byKey(const Key('userPin')), '4321');
+    await tester.tap(find.byKey(const Key('userPinOk')));
+    await tester.pumpAndSettle();
+    expect(b.currentUser?.phone, '01166667777');
+  });
+
   test('Passendes Fahrzeug für die Gruppengröße', () {
     expect(VehicleType.suggestFor(2), VehicleType.limousine);
     expect(VehicleType.suggestFor(3), VehicleType.familyVan);

@@ -56,6 +56,18 @@ abstract class Backend extends ChangeNotifier {
 
   Future<void> signOut();
 
+  /// Persönliche PIN aktiv (Übergang bis zum WhatsApp-Code).
+  bool get pinsActive;
+
+  /// Hat diese Nummer schon eine PIN?
+  Future<bool> hasPin(String phone);
+
+  /// PIN prüfen. Ergebnis: ok, wrong, locked oder none.
+  Future<String> verifyPin(String phone, String pin);
+
+  /// Eigene PIN setzen (4 Ziffern).
+  Future<bool> setMyPin(String pin);
+
   /// Verwaltung freischalten (PIN). Nötig vor Anmeldung als Verwaltung.
   Future<bool> adminUnlock(String pin);
 

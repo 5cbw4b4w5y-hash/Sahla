@@ -1,0 +1,54 @@
+name: Datenbank sichern
+
+# Jede Nacht: Datenbank sichern (verschlüsselt, 30 Tage aufbewahrt) und
+# Supabase einmal ansprechen, damit das kostenlose Projekt nicht pausiert.
+# Benötigt das Secret SUPABASE_DB_URL (Session-Pooler-Adresse mit Passwort).
+# Verschlüsselt wird mit einem Schlüssel aus der Signaturdatei
+# (Secret ANDROID_KEYSTORE_BASE64), also ohne weiteres Passwort.
+
+on:
+  schedule:
+    - cron: "30 1 * * *"   # 02:30 Uhr Berlin (Winterzeit), 03:30 Uhr Kairo
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  backup:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Supabase wach halten
+        run: |
+          curl -fsS -X POST \
+            "https://cxbkxskzzoqqeaqhfkpl.supabase.co/rest/v1/rpc/code_required" \
+            -H "apikey: sb_publishable_QPotPyzg2sVGbf56MYXSAA_yaKh0f_Y" \
+            -H "Content-Type: application/json" -d '{}' || echo "Ping fehlgeschlagen"
+
+      - name: Sichern und verschlüsseln
+        env:
+          DB_URL: ${{ secrets.SUPABASE_DB_URL }}
+          KEYSTORE_B64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+        run: |
+          if [ -z "$DB_URL" ] || [ -z "$KEYSTORE_B64" ]; then
+            echo "::warning::SUPABASE_DB_URL fehlt, nur der Ping lief."
+            exit 0
+          fi
+          key=$(echo "$KEYSTORE_B64" | base64 -d | sha256sum | cut -d' ' -f1)
+          name="siyaha-$(date -u +%Y-%m-%d)"
+          docker run --rm -e DB_URL postgres:18 sh -c \
+            'pg_dump "$DB_URL" --no-owner --no-privileges -n public -n auth -n storage' \
+            | gzip > dump.sql.gz
+          test "$(stat -c %s dump.sql.gz)" -gt 1000
+          openssl enc -aes-256-cbc -pbkdf2 -iter 200000 -salt \
+            -pass "pass:$key" -in dump.sql.gz -out "$name.sql.gz.enc"
+          rm dump.sql.gz
+          echo "NAME=$name" >> "$GITHUB_ENV"
+
+      - name: Ablegen (nur verschlüsselt)
+        if: env.NAME != ''
+        uses: actions/upload-artifact@v4
+        with:
+          name: ${{ env.NAME }}
+          path: ${{ env.NAME }}.sql.gz.enc
+          retention-days: 30

@@ -13,6 +13,7 @@ import 'screens/driver/driver_home_screen.dart';
 import 'screens/trip_driver_screen.dart';
 import 'screens/welcome_screen.dart';
 import 'services/push.dart';
+import 'widgets/user_pin.dart';
 import 'services/update_checker.dart';
 import 'theme/app_theme.dart';
 
@@ -58,7 +59,41 @@ class _SiyahaAppState extends State<SiyahaApp> with WidgetsBindingObserver {
   }
 
   /// Gerät für Push anmelden, sobald jemand angemeldet ist.
-  void _registerPush() => Push.register(_backend);
+  void _registerPush() {
+    Push.register(_backend);
+    _ensurePin();
+  }
+
+  String? _pinCheckedFor;
+
+  /// Angemeldet, aber noch ohne persönliche PIN: jetzt eine wählen.
+  Future<void> _ensurePin() async {
+    final user = _backend.currentUser;
+    if (user == null) {
+      _pinCheckedFor = null;
+      return;
+    }
+    if (!_backend.pinsActive ||
+        user.role == UserRole.admin ||
+        _pinCheckedFor == user.id) {
+      return;
+    }
+    _pinCheckedFor = user.id;
+    if (await _backend.hasPin(user.phone)) return;
+    // Erst nach dem Wechsel auf die Startseite zeigen.
+    await WidgetsBinding.instance.endOfFrame;
+    if (_navigator.currentState == null) {
+      _pinCheckedFor = null;
+      WidgetsBinding.instance.addPostFrameCallback((_) => _ensurePin());
+      return;
+    }
+    await _navigator.currentState?.push(
+      MaterialPageRoute<void>(
+        fullscreenDialog: true,
+        builder: (_) => const SetPinScreen(),
+      ),
+    );
+  }
 
   /// Hinweis auf eine neuere Testversion (nur Android-Testbauten).
   Future<void> _checkForUpdate() async {
