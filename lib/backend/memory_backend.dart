@@ -120,6 +120,18 @@ class MemoryBackend extends Backend {
     notifyListeners();
   }
 
+  /// Für Tests: Code-Pflicht an, Code ist immer 123456.
+  bool requireCode = false;
+
+  @override
+  Future<bool> codeRequired() async => requireCode;
+
+  @override
+  Future<String> requestCode(String phone) async => 'sent';
+
+  @override
+  Future<bool> verifyCode(String phone, String code) async => code == '123456';
+
   /// Geräte je Nutzer (nur für Tests sichtbar).
   final Map<String, String> pushTokens = {};
 

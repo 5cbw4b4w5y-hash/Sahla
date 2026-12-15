@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../app_scope.dart';
+import '../widgets/confirm_phone.dart';
 import '../models/app_user.dart';
 import '../widgets/formatting.dart';
 import 'admin/admin_home_screen.dart';
@@ -45,12 +46,14 @@ class _SignInScreenState extends State<SignInScreen> {
 
   Future<void> _submit() async {
     if (!_form.currentState!.validate()) return;
-    setState(() => _busy = true);
+    final phone = westernDigits(_phone.text.trim());
     final backend = AppScope.of(context);
+    if (!await confirmPhone(context, phone) || !mounted) return;
+    setState(() => _busy = true);
     await backend.signIn(
       role: widget.role,
       name: _name.text.trim(),
-      phone: westernDigits(_phone.text.trim()),
+      phone: phone,
       companyName: _isDriver ? _company.text.trim() : null,
       nationalId: _isDriver ? westernDigits(_nationalId.text.trim()) : null,
     );

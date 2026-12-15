@@ -55,6 +55,16 @@ abstract class Backend extends ChangeNotifier {
 
   Future<void> signOut();
 
+  /// Muss die Nummer per WhatsApp-Code bestätigt werden?
+  Future<bool> codeRequired();
+
+  /// Code an die Nummer schicken. Ergebnis: sent, wait (zu schnell
+  /// hintereinander), limit (zu viele) oder phone (ungültige Nummer).
+  Future<String> requestCode(String phone);
+
+  /// Code prüfen; true bestätigt die Nummer für diese Anmeldung.
+  Future<bool> verifyCode(String phone, String code);
+
   /// Gerät für Push-Benachrichtigungen beim angemeldeten Nutzer eintragen.
   Future<void> registerPushToken(String token);
 

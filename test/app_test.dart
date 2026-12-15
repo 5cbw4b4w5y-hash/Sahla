@@ -165,6 +165,25 @@ void main() {
     expect(find.textContaining('غير مسجل'), findsOneWidget);
   });
 
+  testWidgets('Mit Code-Pflicht: erst nach richtigem WhatsApp-Code', (
+    tester,
+  ) async {
+    final b = MemoryBackend()..requireCode = true;
+    await tester.pumpWidget(SiyahaApp(backend: b));
+    await signIn(tester, const Key('customerButton'), '01022223333');
+    expect(find.text('تأكيد الرقم'), findsOneWidget);
+    await tester.enterText(find.byKey(const Key('otpCode')), '111111');
+    await tester.tap(find.byKey(const Key('otpConfirm')));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('غير صحيح'), findsOneWidget);
+    await tester.enterText(find.byKey(const Key('otpCode')), '123456');
+    await tester.tap(find.byKey(const Key('otpConfirm')));
+    await tester.pumpAndSettle();
+    expect(b.currentUser?.phone, '01022223333');
+    // Timer des Code-Bildschirms auslaufen lassen.
+    await tester.pump(const Duration(seconds: 61));
+  });
+
   test('Passendes Fahrzeug für die Gruppengröße', () {
     expect(VehicleType.suggestFor(2), VehicleType.limousine);
     expect(VehicleType.suggestFor(3), VehicleType.familyVan);

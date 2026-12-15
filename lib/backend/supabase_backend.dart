@@ -211,6 +211,25 @@ class SupabaseBackend extends Backend {
   }
 
   @override
+  Future<bool> codeRequired() async {
+    try {
+      return await _db.rpc<bool>('code_required');
+    } catch (_) {
+      return false; // Datenbank noch ohne Code-Funktion
+    }
+  }
+
+  @override
+  Future<String> requestCode(String phone) async {
+    if (_db.auth.currentUser == null) await _db.auth.signInAnonymously();
+    return _db.rpc<String>('request_code', params: {'p_phone': phone});
+  }
+
+  @override
+  Future<bool> verifyCode(String phone, String code) =>
+      _db.rpc<bool>('verify_code', params: {'p_phone': phone, 'p_code': code});
+
+  @override
   Future<void> registerPushToken(String token) async {
     if (_db.auth.currentUser == null) return;
     await _db.from('push_tokens').upsert({
