@@ -40,6 +40,7 @@ class _PaymentCard extends StatelessWidget {
     final theme = Theme.of(context);
     final p = payment;
     final reported = p.status == PaymentStatus.reported;
+    final now = backend.today();
     final tripDone =
         p.pickupAt == null || !p.pickupAt!.isAfter(backend.today());
     return Card(
@@ -57,8 +58,18 @@ class _PaymentCard extends StatelessWidget {
                   ),
                 ),
                 StatusChip(
-                  reported ? 'دفع جديد' : 'تحويل للسائق',
-                  tone: StatusTone.wait,
+                  reported
+                      ? 'دفع جديد'
+                      : p.issue != null
+                      ? 'مشكلة'
+                      : p.readyForPayout(now)
+                      ? 'جاهز للتحويل'
+                      : 'في الانتظار',
+                  tone: p.issue != null
+                      ? StatusTone.bad
+                      : p.readyForPayout(now)
+                      ? StatusTone.good
+                      : StatusTone.wait,
                 ),
               ],
             ),
@@ -72,6 +83,8 @@ class _PaymentCard extends StatelessWidget {
             const Divider(height: 20),
             Text('السائق: ${p.driverName} (${p.driverPhone})'),
             Text('مستحق للسائق: ${formatPrice(p.driverAmount)}'),
+            const SizedBox(height: 8),
+            _TripProof(p),
             const SizedBox(height: 12),
             if (reported)
               FilledButton(
@@ -79,17 +92,74 @@ class _PaymentCard extends StatelessWidget {
                 onPressed: () => backend.confirmPayment(p.requestId),
                 child: const Text('تم استلام المبلغ'),
               )
-            else if (tripDone)
+            else if (p.issue != null) ...[
+              Text(
+                'الشركة أبلغت عن مشكلة: ${p.issue}',
+                style: TextStyle(color: theme.colorScheme.error),
+              ),
+              const SizedBox(height: 8),
+              OutlinedButton(
+                key: Key('payoutAnyway-${p.requestId}'),
+                style: OutlinedButton.styleFrom(
+                  minimumSize: const Size.fromHeight(56),
+                ),
+                onPressed: () => backend.markPaidOut(p.requestId),
+                child: const Text('تم حل المشكلة والتحويل للسائق'),
+              ),
+            ] else if (p.readyForPayout(now))
               FilledButton(
                 key: Key('payout-${p.requestId}'),
                 onPressed: () => backend.markPaidOut(p.requestId),
                 child: const Text('تم التحويل للسائق'),
               )
-            else
+            else if (p.releaseAt != null)
+              Text(
+                'جاهز للتحويل ${formatDateTime(context, p.releaseAt!)} '
+                'إذا لم تبلغ الشركة عن مشكلة.',
+              )
+            else if (tripDone) ...[
+              const Text('لم يتم تسجيل بداية ونهاية الرحلة عبر الرابط.'),
+              const SizedBox(height: 8),
+              OutlinedButton(
+                key: Key('payoutManual-${p.requestId}'),
+                style: OutlinedButton.styleFrom(
+                  minimumSize: const Size.fromHeight(56),
+                ),
+                onPressed: () => backend.markPaidOut(p.requestId),
+                child: const Text('تأكدت من الرحلة، تم التحويل'),
+              ),
+            ] else
               const Text('التحويل للسائق بعد الرحلة.'),
           ],
         ),
       ),
+    );
+  }
+}
+
+/// Nachweis der Fahrt aus dem Link des Fahrers.
+class _TripProof extends StatelessWidget {
+  const _TripProof(this.payment);
+
+  final Payment payment;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = payment;
+    if (p.tripStartedAt == null) {
+      return const Text('الرحلة: لم تبدأ عبر الرابط بعد.');
+    }
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text('بدأت: ${formatDateTime(context, p.tripStartedAt!)}'),
+        Text(
+          p.tripEndedAt == null
+              ? 'لم تنته بعد'
+              : 'انتهت: ${formatDateTime(context, p.tripEndedAt!)}',
+        ),
+        Text('نقاط المسار المسجلة: ${p.routePoints}'),
+      ],
     );
   }
 }

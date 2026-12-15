@@ -33,7 +33,40 @@ class Payment {
     this.driverName = '',
     this.driverPhone = '',
     this.pickupAt,
+    this.issue,
+    this.tripStartedAt,
+    this.tripEndedAt,
+    this.routePoints = 0,
   });
+
+  /// Problem, das die Agentur gemeldet hat; hält die Auszahlung an.
+  final String? issue;
+
+  /// Nachweis der Fahrt über den Link des Fahrers.
+  final DateTime? tripStartedAt;
+  final DateTime? tripEndedAt;
+  final int routePoints;
+
+  /// Wartezeit nach dem Ende, in der die Agentur ein Problem melden kann.
+  static const holdTime = Duration(hours: 24);
+
+  /// Ab wann die Auszahlung frei ist (Ende + 24 Stunden).
+  DateTime? get releaseAt => tripEndedAt?.add(holdTime);
+
+  /// Frei zur Auszahlung: bestätigt, Fahrt beendet, 24 Stunden vorbei,
+  /// kein Problem gemeldet.
+  bool readyForPayout(DateTime now) =>
+      status == PaymentStatus.confirmed &&
+      !paidOut &&
+      issue == null &&
+      releaseAt != null &&
+      !releaseAt!.isAfter(now);
+
+  /// Agentur darf bis 24 Stunden nach dem Ende ein Problem melden.
+  bool canReportIssue(DateTime now) =>
+      !paidOut &&
+      issue == null &&
+      (releaseAt == null || now.isBefore(releaseAt!));
 
   final String requestId;
   final String customerId;
@@ -66,6 +99,10 @@ class Payment {
     PayMethod? method,
     String? reference,
     bool? paidOut,
+    String? issue,
+    DateTime? tripStartedAt,
+    DateTime? tripEndedAt,
+    int? routePoints,
   }) => Payment(
     requestId: requestId,
     customerId: customerId,
@@ -80,6 +117,10 @@ class Payment {
     driverName: driverName,
     driverPhone: driverPhone,
     pickupAt: pickupAt,
+    issue: issue ?? this.issue,
+    tripStartedAt: tripStartedAt ?? this.tripStartedAt,
+    tripEndedAt: tripEndedAt ?? this.tripEndedAt,
+    routePoints: routePoints ?? this.routePoints,
   );
 }
 

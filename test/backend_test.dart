@@ -274,4 +274,25 @@ void main() {
     final p = await b.tripPosition('r1');
     expect(p!.started, isFalse);
   });
+
+  test('Auszahlung frei 24 Stunden nach Ende, außer bei Problem', () {
+    final end = DateTime(2027, 1, 12, 18);
+    final p = Payment(
+      requestId: 'r',
+      customerId: 'c',
+      driverId: 'd',
+      amount: 1000,
+      driverAmount: 1000,
+      status: PaymentStatus.confirmed,
+      tripStartedAt: DateTime(2027, 1, 12, 9),
+      tripEndedAt: end,
+      routePoints: 120,
+    );
+    expect(p.readyForPayout(end.add(const Duration(hours: 23))), isFalse);
+    expect(p.canReportIssue(end.add(const Duration(hours: 23))), isTrue);
+    expect(p.readyForPayout(end.add(const Duration(hours: 24))), isTrue);
+    expect(p.canReportIssue(end.add(const Duration(hours: 25))), isFalse);
+    final withIssue = p.copyWith(issue: 'السائق تأخر');
+    expect(withIssue.readyForPayout(end.add(const Duration(days: 3))), isFalse);
+  });
 }

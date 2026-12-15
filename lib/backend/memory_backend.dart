@@ -400,7 +400,7 @@ class MemoryBackend extends Backend {
     if (me.role == UserRole.admin ||
         p.customerId == me.id ||
         p.driverId == me.id) {
-      return p;
+      return _withTrip(p);
     }
     return null;
   }
@@ -426,6 +426,29 @@ class MemoryBackend extends Backend {
     notifyListeners();
   }
 
+  @override
+  Future<void> reportIssue(String requestId, String text) async {
+    final p = _payments[requestId];
+    if (p == null || p.customerId != _me.id || p.paidOut) {
+      throw StateError('Nicht erlaubt');
+    }
+    _payments[requestId] = p.copyWith(
+      issue: text.trim().isEmpty ? 'مشكلة' : text.trim(),
+    );
+    notifyListeners();
+  }
+
+  /// Fahrt-Nachweis aus der Live-Karte an die Zahlung hängen.
+  Payment _withTrip(Payment p) {
+    final pos = _positions[p.requestId];
+    if (pos == null) return p;
+    return p.copyWith(
+      tripStartedAt: pos.started ? (pos.startedAt ?? pos.updatedAt) : null,
+      tripEndedAt: pos.ended ? pos.updatedAt : null,
+      routePoints: pos.hasPosition ? 1 : 0,
+    );
+  }
+
   void _requireAdmin() {
     if (_me.role != UserRole.admin) throw StateError('Nur Verwaltung');
   }
@@ -439,6 +462,7 @@ class MemoryBackend extends Backend {
               p.status == PaymentStatus.reported ||
               (p.status == PaymentStatus.confirmed && !p.paidOut),
         )
+        .map(_withTrip)
         .toList();
   }
 

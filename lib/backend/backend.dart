@@ -142,6 +142,9 @@ abstract class Backend extends ChangeNotifier {
     String reference = '',
   });
 
+  /// Agentur meldet ein Problem mit der Fahrt; hält die Auszahlung an.
+  Future<void> reportIssue(String requestId, String text);
+
   /// Verwaltung: gemeldete Zahlungen und noch offene Auszahlungen.
   Future<List<Payment>> openPayments();
   Future<void> confirmPayment(String requestId);

@@ -7,6 +7,7 @@ import '../../models/trip_request.dart';
 import '../../theme/app_colors.dart';
 import '../../widgets/async_view.dart';
 import '../../widgets/formatting.dart';
+import '../../widgets/issue_button.dart';
 import '../../widgets/payment_card.dart';
 import '../../widgets/tracking_card.dart';
 import '../../widgets/rate_trip.dart';
@@ -46,6 +47,7 @@ class RequestOffersScreen extends StatelessWidget {
               if (payment != null) PaymentCard(payment: payment),
               if (request.status == RequestStatus.booked)
                 TrackingCard(requestId: request.id),
+              if (payment != null) IssueButton(payment: payment),
               if (offers.isEmpty)
                 const EmptyNote('لم تصل عروض بعد. سيظهر هنا كل عرض يرسله سائق.')
               else

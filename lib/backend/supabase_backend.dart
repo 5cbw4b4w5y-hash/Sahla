@@ -602,7 +602,8 @@ class SupabaseBackend extends Backend {
   static const _paymentSelect =
       '*, customer:profiles!payments_customer_id_fkey(name), '
       'driver:profiles!payments_driver_id_fkey(name, phone), '
-      'request:requests(pickup_at)';
+      'request:requests(pickup_at, '
+      'trip_tracking(started_at, ended_at), trip_points(count))';
 
   static Payment _payment(Map<String, dynamic> r) => Payment(
     requestId: r['request_id'] as String,
@@ -620,7 +621,30 @@ class SupabaseBackend extends Backend {
     pickupAt: (r['request'] as Map?)?['pickup_at'] == null
         ? null
         : _date((r['request'] as Map)['pickup_at']).toLocal(),
+    issue: r['issue'] as String?,
+    tripStartedAt: _tripTime(r, 'started_at'),
+    tripEndedAt: _tripTime(r, 'ended_at'),
+    routePoints: _pointCount(r),
   );
+
+  static Map? _tracking(Map<String, dynamic> r) {
+    final t = (r['request'] as Map?)?['trip_tracking'];
+    if (t is List) return t.isEmpty ? null : t.first as Map;
+    return t as Map?;
+  }
+
+  static DateTime? _tripTime(Map<String, dynamic> r, String key) {
+    final v = _tracking(r)?[key];
+    return v == null ? null : _date(v).toLocal();
+  }
+
+  static int _pointCount(Map<String, dynamic> r) {
+    final p = (r['request'] as Map?)?['trip_points'];
+    if (p is List && p.isNotEmpty) {
+      return (p.first as Map)['count'] as int? ?? 0;
+    }
+    return 0;
+  }
 
   @override
   Future<Payment?> paymentFor(String requestId) async {
@@ -659,6 +683,15 @@ class SupabaseBackend extends Backend {
         'p_method': method.name,
         'p_reference': reference,
       },
+    );
+    notifyListeners();
+  }
+
+  @override
+  Future<void> reportIssue(String requestId, String text) async {
+    await _db.rpc<void>(
+      'report_issue',
+      params: {'p_request': requestId, 'p_text': text},
     );
     notifyListeners();
   }
@@ -806,6 +839,9 @@ class SupabaseBackend extends Backend {
         .maybeSingle();
     if (r == null) return null;
     return TripPosition(
+      startedAt: r['started_at'] == null
+          ? null
+          : _date(r['started_at']).toLocal(),
       started: r['started_at'] != null,
       ended: r['ended_at'] != null,
       lat: (r['lat'] as num?)?.toDouble(),

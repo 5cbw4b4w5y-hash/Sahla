@@ -6,7 +6,10 @@ class TripPosition {
     this.lat,
     this.lng,
     this.updatedAt,
+    this.startedAt,
   });
+
+  final DateTime? startedAt;
 
   final bool started;
   final bool ended;
