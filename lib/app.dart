@@ -26,15 +26,25 @@ class SiyahaApp extends StatefulWidget {
   State<SiyahaApp> createState() => _SiyahaAppState();
 }
 
-class _SiyahaAppState extends State<SiyahaApp> {
+class _SiyahaAppState extends State<SiyahaApp> with WidgetsBindingObserver {
   late final Backend _backend = widget.backend ?? MemoryBackend();
   final _navigator = GlobalKey<NavigatorState>();
   final _messenger = GlobalKey<ScaffoldMessengerState>();
   StreamSubscription<String>? _notices;
 
+  bool _updateShown = false;
+
+  /// Auch beim Zurückkehren in die App prüfen, nicht nur beim Kaltstart:
+  /// Android hält Apps oft lange im Hintergrund.
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed && !_updateShown) _checkForUpdate();
+  }
+
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     _notices = _backend.notices.listen(
       (text) => _messenger.currentState?.showSnackBar(
         SnackBar(content: Text(text), duration: const Duration(seconds: 5)),
@@ -47,7 +57,8 @@ class _SiyahaAppState extends State<SiyahaApp> {
   Future<void> _checkForUpdate() async {
     if (!await UpdateChecker().isUpdateAvailable()) return;
     final context = _navigator.currentContext;
-    if (context == null || !context.mounted) return;
+    if (context == null || !context.mounted || _updateShown) return;
+    _updateShown = true;
     await showDialog<void>(
       context: context,
       builder: (context) => AlertDialog(
@@ -72,10 +83,13 @@ class _SiyahaAppState extends State<SiyahaApp> {
         ],
       ),
     );
+    // Beim nächsten Zurückkehren wieder erinnern.
+    _updateShown = false;
   }
 
   @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
     _notices?.cancel();
     super.dispose();
   }
