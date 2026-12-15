@@ -1,6 +1,7 @@
 import 'dart:typed_data';
 
 import '../data/city.dart';
+import '../data/service_kind.dart';
 import '../data/vehicle_type.dart';
 import '../models/app_user.dart';
 import '../models/chauffeur.dart';
@@ -98,6 +99,7 @@ class MemoryBackend extends Backend {
         pickupAt: r.pickupAt,
         passengers: r.passengers,
         vehicleType: r.vehicleType,
+        service: r.service,
         status: r.status,
         createdAt: r.createdAt,
         notes: r.notes,
@@ -272,7 +274,8 @@ class MemoryBackend extends Backend {
     required String to,
     required DateTime pickupAt,
     required int passengers,
-    required VehicleType vehicleType,
+    required VehicleType? vehicleType,
+    ServiceKind service = ServiceKind.transport,
     String notes = '',
   }) async {
     _requests.add(
@@ -286,6 +289,7 @@ class MemoryBackend extends Backend {
         pickupAt: pickupAt,
         passengers: passengers,
         vehicleType: vehicleType,
+        service: service,
         status: RequestStatus.open,
         createdAt: _clock(),
         notes: notes,

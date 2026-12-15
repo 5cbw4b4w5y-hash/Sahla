@@ -1,9 +1,11 @@
 import '../data/city.dart';
+import '../data/service_kind.dart';
 import '../data/vehicle_type.dart';
 
 enum RequestStatus { open, booked, cancelled }
 
-/// Anfrage einer Reiseagentur, auf die Fahrer Angebote schicken.
+/// Anfrage einer Reiseagentur, auf die Anbieter Angebote schicken.
+/// [vehicleType] gibt es nur beim Dienst Transport.
 class TripRequest {
   const TripRequest({
     required this.id,
@@ -15,6 +17,7 @@ class TripRequest {
     required this.pickupAt,
     required this.passengers,
     required this.vehicleType,
+    this.service = ServiceKind.transport,
     required this.status,
     required this.createdAt,
     this.notes = '',
@@ -28,10 +31,14 @@ class TripRequest {
   final String to;
   final DateTime pickupAt;
   final int passengers;
-  final VehicleType vehicleType;
+  final VehicleType? vehicleType;
+  final ServiceKind service;
   final RequestStatus status;
   final DateTime createdAt;
   final String notes;
+
+  /// Kurzbeschreibung: Fahrzeugklasse beim Transport, sonst der Dienst.
+  String get kindAr => vehicleType?.nameAr ?? service.nameAr;
 
   TripRequest copyWith({RequestStatus? status}) => TripRequest(
     id: id,
@@ -43,6 +50,7 @@ class TripRequest {
     pickupAt: pickupAt,
     passengers: passengers,
     vehicleType: vehicleType,
+    service: service,
     status: status ?? this.status,
     createdAt: createdAt,
     notes: notes,

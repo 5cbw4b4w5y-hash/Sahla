@@ -3,6 +3,7 @@ import 'dart:typed_data';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../data/city.dart';
+import '../data/service_kind.dart';
 import '../data/vehicle_type.dart';
 import '../models/app_user.dart';
 import '../models/chauffeur.dart';
@@ -307,7 +308,10 @@ class SupabaseBackend extends Backend {
       to: r['to_place'] as String,
       pickupAt: _date(r['pickup_at']).toLocal(),
       passengers: r['passengers'] as int,
-      vehicleType: VehicleType.fromName(r['class'] as String),
+      vehicleType: r['class'] == null
+          ? null
+          : VehicleType.fromName(r['class'] as String),
+      service: ServiceKind.fromName(r['service'] as String?),
       status: RequestStatus.values.byName(r['status'] as String),
       createdAt: _date(r['created_at']).toLocal(),
       notes: r['notes'] as String? ?? '',
@@ -462,7 +466,8 @@ class SupabaseBackend extends Backend {
     required String to,
     required DateTime pickupAt,
     required int passengers,
-    required VehicleType vehicleType,
+    required VehicleType? vehicleType,
+    ServiceKind service = ServiceKind.transport,
     String notes = '',
   }) async {
     await _db.from('requests').insert({
@@ -472,7 +477,8 @@ class SupabaseBackend extends Backend {
       'to_place': to,
       'pickup_at': pickupAt.toUtc().toIso8601String(),
       'passengers': passengers,
-      'class': vehicleType.name,
+      'service': service.name,
+      'class': vehicleType?.name,
       'notes': notes,
     });
     notifyListeners();
@@ -513,7 +519,7 @@ class SupabaseBackend extends Backend {
         requestId: r['request_id'] as String,
         driverId: r['driver_id'] as String,
         driverName: (r['driver'] as Map?)?['name'] as String? ?? '',
-        vehicleId: r['vehicle_id'] as String,
+        vehicleId: r['vehicle_id'] as String? ?? '',
         vehicleModel: (r['vehicle'] as Map?)?['model'] as String? ?? '',
         vehicleYear: (r['vehicle'] as Map?)?['year'] as int? ?? 0,
         driverPrice: r['driver_price'] as int,
@@ -595,7 +601,7 @@ class SupabaseBackend extends Backend {
             requestId: r['request_id'] as String,
             driverId: _uid,
             driverName: _user?.name ?? '',
-            vehicleId: r['vehicle_id'] as String,
+            vehicleId: r['vehicle_id'] as String? ?? '',
             vehicleModel: (r['vehicle'] as Map?)?['model'] as String? ?? '',
             vehicleYear: (r['vehicle'] as Map?)?['year'] as int? ?? 0,
             driverPrice: r['driver_price'] as int,

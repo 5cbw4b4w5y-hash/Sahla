@@ -66,7 +66,7 @@ class OpenRequestsTab extends StatelessWidget {
                                   .toList(),
                               chauffeurs: chauffeurs
                                   .where(
-                                    (c) => c.canDrive(r.vehicleType, today),
+                                    (c) => c.canDrive(r.vehicleType!, today),
                                   )
                                   .toList(),
                             ),
@@ -184,7 +184,7 @@ class _OfferSheetState extends State<_OfferSheet> {
           if (widget.chauffeurs.isEmpty)
             Text(
               'لا يوجد سائق برخصة سارية تناسب هذه السيارة '
-              '(${LicenseGrade.requiredFor(widget.request.vehicleType).nameAr} '
+              '(${LicenseGrade.requiredFor(widget.request.vehicleType!).nameAr} '
               'على الأقل). أضف الرخصة من "السائقون".',
               style: theme.textTheme.bodyMedium?.copyWith(
                 color: theme.colorScheme.error,

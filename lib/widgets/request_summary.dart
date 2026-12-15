@@ -30,7 +30,7 @@ class RequestSummary extends StatelessWidget {
         const SizedBox(height: 6),
         Text(formatDateTime(context, request.pickupAt)),
         Text(
-          '${request.city.nameAr} · ${request.vehicleType.nameAr} · '
+          '${request.city.nameAr} · ${request.kindAr} · '
           '${request.passengers} ركاب',
           style: theme.textTheme.bodyMedium,
         ),

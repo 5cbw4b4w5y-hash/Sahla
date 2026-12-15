@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/foundation.dart';
 
 import '../data/city.dart';
+import '../data/service_kind.dart';
 import '../data/vehicle_type.dart';
 import '../models/app_user.dart';
 import '../models/chauffeur.dart';
@@ -119,7 +120,8 @@ abstract class Backend extends ChangeNotifier {
     required String to,
     required DateTime pickupAt,
     required int passengers,
-    required VehicleType vehicleType,
+    required VehicleType? vehicleType,
+    ServiceKind service = ServiceKind.transport,
     String notes,
   });
   Future<List<TripRequest>> myRequests();

@@ -3,6 +3,7 @@ import 'dart:typed_data';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:sahla/backend/memory_backend.dart';
 import 'package:sahla/data/city.dart';
+import 'package:sahla/data/service_kind.dart';
 import 'package:sahla/data/vehicle_type.dart';
 import 'package:sahla/models/app_user.dart';
 import 'package:sahla/models/chauffeur.dart';
@@ -294,5 +295,23 @@ void main() {
     expect(p.canReportIssue(end.add(const Duration(hours: 25))), isFalse);
     final withIssue = p.copyWith(issue: 'السائق تأخر');
     expect(withIssue.readyForPayout(end.add(const Duration(days: 3))), isFalse);
+  });
+
+  test('Anfrage für einen anderen Dienst braucht kein Fahrzeug', () async {
+    await asCustomer();
+    await b.createRequest(
+      city: City.luxor,
+      from: 'الكرنك',
+      to: 'وادي الملوك',
+      pickupAt: DateTime(2027, 1, 12, 9),
+      passengers: 4,
+      vehicleType: null,
+      service: ServiceKind.guide,
+    );
+    final r = (await b.myRequests()).single;
+    expect(r.service, ServiceKind.guide);
+    expect(r.kindAr, 'مرشد سياحي');
+    await asDriver();
+    expect(await b.openRequestsForDriver(), isEmpty);
   });
 }
