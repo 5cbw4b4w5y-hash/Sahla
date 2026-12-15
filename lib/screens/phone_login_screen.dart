@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../app_scope.dart';
+import '../widgets/admin_pin.dart';
 import '../widgets/confirm_phone.dart';
 import '../models/app_user.dart';
 import '../widgets/formatting.dart';
@@ -38,7 +39,19 @@ class _PhoneLoginScreenState extends State<PhoneLoginScreen> {
       _error = null;
     });
     try {
-      final user = await AppScope.of(context).signInWithPhone(phone);
+      final backend = AppScope.of(context);
+      AppUser? user;
+      try {
+        user = await backend.signInWithPhone(phone);
+      } catch (e) {
+        // Verwaltungskonto: erst PIN, dann noch einmal.
+        if (!'$e'.contains('pin required') || !mounted) rethrow;
+        if (!await askAdminPin(context)) {
+          if (mounted) setState(() => _busy = false);
+          return;
+        }
+        user = await backend.signInWithPhone(phone);
+      }
       if (!mounted) return;
       if (user == null) {
         setState(() {

@@ -56,6 +56,9 @@ abstract class Backend extends ChangeNotifier {
 
   Future<void> signOut();
 
+  /// Verwaltung freischalten (PIN). Nötig vor Anmeldung als Verwaltung.
+  Future<bool> adminUnlock(String pin);
+
   /// Muss die Nummer per WhatsApp-Code bestätigt werden?
   Future<bool> codeRequired();
 

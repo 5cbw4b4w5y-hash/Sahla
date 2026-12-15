@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../app_scope.dart';
+import '../widgets/admin_pin.dart';
 import '../widgets/confirm_phone.dart';
 import '../models/app_user.dart';
 import '../widgets/formatting.dart';
@@ -49,6 +50,8 @@ class _SignInScreenState extends State<SignInScreen> {
     final phone = westernDigits(_phone.text.trim());
     final backend = AppScope.of(context);
     if (!await confirmPhone(context, phone) || !mounted) return;
+    if (widget.role == UserRole.admin && !await askAdminPin(context)) return;
+    if (!mounted) return;
     setState(() => _busy = true);
     await backend.signIn(
       role: widget.role,

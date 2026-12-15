@@ -122,6 +122,12 @@ class MemoryBackend extends Backend {
     notifyListeners();
   }
 
+  /// Für Tests: Verwaltungs-PIN.
+  String adminPin = '123456';
+
+  @override
+  Future<bool> adminUnlock(String pin) async => pin == adminPin;
+
   /// Für Tests: Code-Pflicht an, Code ist immer 123456.
   bool requireCode = false;
 

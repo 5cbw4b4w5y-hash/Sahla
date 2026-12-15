@@ -212,6 +212,16 @@ class SupabaseBackend extends Backend {
   }
 
   @override
+  Future<bool> adminUnlock(String pin) async {
+    if (_db.auth.currentUser == null) await _db.auth.signInAnonymously();
+    try {
+      return await _db.rpc<bool>('admin_unlock', params: {'p_pin': pin});
+    } catch (_) {
+      return false;
+    }
+  }
+
+  @override
   Future<bool> codeRequired() async {
     try {
       return await _db.rpc<bool>('code_required');

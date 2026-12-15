@@ -2,6 +2,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:sahla/app.dart';
 import 'package:sahla/backend/memory_backend.dart';
+import 'package:sahla/models/app_user.dart';
 import 'package:sahla/data/vehicle_type.dart';
 import 'package:sahla/services/update_checker.dart';
 
@@ -182,6 +183,28 @@ void main() {
     expect(b.currentUser?.phone, '01022223333');
     // Timer des Code-Bildschirms auslaufen lassen.
     await tester.pump(const Duration(seconds: 61));
+  });
+
+  testWidgets('Verwaltung nur mit PIN', (tester) async {
+    final b = MemoryBackend();
+    await tester.pumpWidget(SiyahaApp(backend: b));
+    await tester.longPress(find.byKey(const Key('logo')));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byKey(const Key('name')), 'شريف');
+    await tester.enterText(find.byKey(const Key('phone')), '01000000099');
+    await tester.tap(find.byKey(const Key('signIn')));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byKey(const Key('adminPin')), '000000');
+    await tester.tap(find.byKey(const Key('adminPinOk')));
+    await tester.pumpAndSettle();
+    expect(find.text('الرمز غير صحيح.'), findsOneWidget);
+    expect(b.currentUser, isNull);
+    await tester.tap(find.byKey(const Key('signIn')));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byKey(const Key('adminPin')), '123456');
+    await tester.tap(find.byKey(const Key('adminPinOk')));
+    await tester.pumpAndSettle();
+    expect(b.currentUser?.role, UserRole.admin);
   });
 
   test('Passendes Fahrzeug für die Gruppengröße', () {
