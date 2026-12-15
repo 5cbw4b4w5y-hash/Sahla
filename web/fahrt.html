@@ -119,7 +119,7 @@ function appButton() {
   q.set('web', '1');
   const back = location.origin + location.pathname + '?' + q.toString();
   $('app').href = 'intent://app/fahrt?t=' + encodeURIComponent(token) +
-    '#Intent;scheme=siyaha;package=com.sahla.app;S.browser_fallback_url=' +
+    '#Intent;scheme=siyaha;package=com.siyaha.app;S.browser_fallback_url=' +
     encodeURIComponent(back) + ';end';
   $('app').hidden = false;
 }

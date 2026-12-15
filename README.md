@@ -66,7 +66,7 @@ flutter run            # auf angeschlossenem Android-Handy
 flutter build apk      # APK-Datei bauen
 ```
 
-Paket-ID: `com.sahla.app` (vor der ersten Veröffentlichung im Play Store endgültig festlegen).
+Paket-ID: `com.siyaha.app` (festgelegt von Sherif am 15.12.2026).
 
 ## Stand 15.12.2026
 
