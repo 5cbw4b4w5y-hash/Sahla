@@ -67,3 +67,12 @@ flutter build apk      # APK-Datei bauen
 ```
 
 Paket-ID: `com.sahla.app` (vor der ersten Veröffentlichung im Play Store endgültig festlegen).
+
+## Stand 15.12.2026
+
+- Etappe 3: Bewertung, Live-Hinweise, Bezahlung per InstaPay, Lizenzfoto,
+  Fahrer mit Führerschein, Live-Karte (Fahrer-Seite `web/fahrt.html`).
+- Updates kommen über Shorebird ohne Neuinstallation, solange sich nichts
+  an Android selbst ändert.
+- Wer sich mit derselben Nummer neu anmeldet, behält seine Daten
+  (Testphase ohne SMS-Code, `claim_profile`).
