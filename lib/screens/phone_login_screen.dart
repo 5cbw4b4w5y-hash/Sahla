@@ -34,13 +34,19 @@ class _PhoneLoginScreenState extends State<PhoneLoginScreen> {
   Future<void> _submit() async {
     if (!_form.currentState!.validate()) return;
     final phone = westernDigits(_phone.text.trim());
-    if (!await confirmPhone(context, phone) || !mounted) return;
-    if (!await checkUserPin(context, phone) || !mounted) return;
     setState(() {
       _busy = true;
       _error = null;
     });
     try {
+      if (!await confirmPhone(context, phone) || !mounted) {
+        if (mounted) setState(() => _busy = false);
+        return;
+      }
+      if (!await checkUserPin(context, phone) || !mounted) {
+        if (mounted) setState(() => _busy = false);
+        return;
+      }
       final backend = AppScope.of(context);
       AppUser? user;
       try {

@@ -22,6 +22,7 @@ Future<void> signIn(WidgetTester tester, Key roleButton, String phone) async {
 }
 
 void main() {
+  _offlineTest();
   testWidgets('App startet auf Arabisch von rechts nach links', (tester) async {
     await tester.pumpWidget(const SiyahaApp());
 
@@ -272,5 +273,34 @@ void main() {
   test('MemoryBackend ohne Beispieldaten ist leer', () async {
     final b = MemoryBackend(withDemoData: false);
     expect(await b.vehiclesToReview(), isEmpty);
+  });
+}
+
+/// Backend ohne Verbindung: Anmelden schlägt fehl.
+class _OfflineBackend extends MemoryBackend {
+  @override
+  Future<AppUser> signIn({
+    required UserRole role,
+    required String name,
+    required String phone,
+    String? companyName,
+    String? nationalId,
+  }) => Future.error(Exception('no connection'));
+}
+
+void _offlineTest() {
+  testWidgets('Ohne Verbindung zeigt Anmelden eine Meldung', (tester) async {
+    await tester.pumpWidget(SiyahaApp(backend: _OfflineBackend()));
+    await tester.tap(find.byKey(const Key('customerButton')));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byKey(const Key('name')), 'فاطمة');
+    await tester.enterText(find.byKey(const Key('phone')), '01123779453');
+    await tester.tap(find.byKey(const Key('signIn')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('signInError')), findsOneWidget);
+    expect(
+      tester.widget<FilledButton>(find.byKey(const Key('signIn'))).onPressed,
+      isNotNull,
+    );
   });
 }

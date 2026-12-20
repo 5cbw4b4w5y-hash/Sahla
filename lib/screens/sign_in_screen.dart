@@ -28,6 +28,7 @@ class _SignInScreenState extends State<SignInScreen> {
   final _company = TextEditingController();
   final _nationalId = TextEditingController();
   bool _busy = false;
+  String? _error;
 
   @override
   void dispose() {
@@ -50,18 +51,28 @@ class _SignInScreenState extends State<SignInScreen> {
     if (!_form.currentState!.validate()) return;
     final phone = westernDigits(_phone.text.trim());
     final backend = AppScope.of(context);
-    if (!await confirmPhone(context, phone) || !mounted) return;
-    if (!await checkUserPin(context, phone) || !mounted) return;
-    if (widget.role == UserRole.admin && !await askAdminPin(context)) return;
-    if (!mounted) return;
-    setState(() => _busy = true);
-    await backend.signIn(
-      role: widget.role,
-      name: _name.text.trim(),
-      phone: phone,
-      companyName: _isDriver ? _company.text.trim() : null,
-      nationalId: _isDriver ? westernDigits(_nationalId.text.trim()) : null,
-    );
+    setState(() {
+      _busy = true;
+      _error = null;
+    });
+    try {
+      if (!await confirmPhone(context, phone) || !mounted) return _done();
+      if (!await checkUserPin(context, phone) || !mounted) return _done();
+      if (widget.role == UserRole.admin && !await askAdminPin(context)) {
+        return _done();
+      }
+      if (!mounted) return;
+      await backend.signIn(
+        role: widget.role,
+        name: _name.text.trim(),
+        phone: phone,
+        companyName: _isDriver ? _company.text.trim() : null,
+        nationalId: _isDriver ? westernDigits(_nationalId.text.trim()) : null,
+      );
+    } catch (_) {
+      _done(error: 'تعذر الدخول. تأكد من الإنترنت وحاول مرة أخرى.');
+      return;
+    }
     if (!mounted) return;
     final home = switch (widget.role) {
       UserRole.customer => const CustomerHomeScreen(),
@@ -72,6 +83,14 @@ class _SignInScreenState extends State<SignInScreen> {
       MaterialPageRoute<void>(builder: (_) => home),
       (route) => route.isFirst,
     );
+  }
+
+  void _done({String? error}) {
+    if (!mounted) return;
+    setState(() {
+      _busy = false;
+      _error = error;
+    });
   }
 
   @override
@@ -129,11 +148,19 @@ class _SignInScreenState extends State<SignInScreen> {
                 ),
               ),
             ],
+            if (_error != null) ...[
+              const SizedBox(height: 16),
+              Text(
+                _error!,
+                key: const Key('signInError'),
+                style: TextStyle(color: Theme.of(context).colorScheme.error),
+              ),
+            ],
             const SizedBox(height: 24),
             FilledButton(
               key: const Key('signIn'),
               onPressed: _busy ? null : _submit,
-              child: const Text('دخول'),
+              child: Text(_busy ? 'جارٍ الدخول…' : 'دخول'),
             ),
           ],
         ),

@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:typed_data';
 
 import 'package:supabase_flutter/supabase_flutter.dart';
@@ -154,6 +155,13 @@ class SupabaseBackend extends Backend {
     companyName: r['company_name'] as String?,
   );
 
+  /// Anonyme Sitzung, falls noch keine da ist. Ohne Verbindung bricht sie
+  /// nach 20 Sekunden ab, damit die App eine Meldung zeigen kann.
+  Future<void> _session() async {
+    if (_db.auth.currentUser != null) return;
+    await _db.auth.signInAnonymously().timeout(const Duration(seconds: 20));
+  }
+
   @override
   Future<AppUser> signIn({
     required UserRole role,
@@ -162,7 +170,7 @@ class SupabaseBackend extends Backend {
     String? companyName,
     String? nationalId,
   }) async {
-    if (_db.auth.currentUser == null) await _db.auth.signInAnonymously();
+    await _session();
     // Gleiche Nummer und Rolle schon bekannt: Daten des alten Kontos
     // übernehmen (Testphase ohne SMS-Code).
     try {
@@ -197,7 +205,7 @@ class SupabaseBackend extends Backend {
 
   @override
   Future<AppUser?> signInWithPhone(String phone) async {
-    if (_db.auth.currentUser == null) await _db.auth.signInAnonymously();
+    await _session();
     final role = await _db.rpc<String?>(
       'login_with_phone',
       params: {'p_phone': phone},
@@ -216,7 +224,7 @@ class SupabaseBackend extends Backend {
 
   @override
   Future<bool> hasPin(String phone) async {
-    if (_db.auth.currentUser == null) await _db.auth.signInAnonymously();
+    await _session();
     try {
       return await _db.rpc<bool>('has_pin', params: {'p_phone': phone});
     } catch (_) {
@@ -234,7 +242,7 @@ class SupabaseBackend extends Backend {
 
   @override
   Future<bool> adminUnlock(String pin) async {
-    if (_db.auth.currentUser == null) await _db.auth.signInAnonymously();
+    await _session();
     try {
       return await _db.rpc<bool>('admin_unlock', params: {'p_pin': pin});
     } catch (_) {
@@ -245,7 +253,9 @@ class SupabaseBackend extends Backend {
   @override
   Future<bool> codeRequired() async {
     try {
-      return await _db.rpc<bool>('code_required');
+      return await _db
+          .rpc<bool>('code_required')
+          .timeout(const Duration(seconds: 15));
     } catch (_) {
       return false; // Datenbank noch ohne Code-Funktion
     }
@@ -253,7 +263,7 @@ class SupabaseBackend extends Backend {
 
   @override
   Future<String> requestCode(String phone) async {
-    if (_db.auth.currentUser == null) await _db.auth.signInAnonymously();
+    await _session();
     return _db.rpc<String>('request_code', params: {'p_phone': phone});
   }
 
