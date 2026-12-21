@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:material_ui/material_ui.dart';
 import 'package:url_launcher/url_launcher.dart';
 
@@ -10,6 +11,7 @@ import 'models/app_user.dart';
 import 'screens/admin/admin_home_screen.dart';
 import 'screens/customer/customer_home_screen.dart';
 import 'screens/driver/driver_home_screen.dart';
+import 'screens/sign_in_screen.dart';
 import 'screens/trip_driver_screen.dart';
 import 'screens/welcome_screen.dart';
 import 'services/push.dart';
@@ -156,11 +158,17 @@ class _SiyahaAppState extends State<SiyahaApp> with WidgetsBindingObserver {
         UserRole.customer => const CustomerHomeScreen(),
         UserRole.driver => const DriverHomeScreen(),
         UserRole.admin => const AdminHomeScreen(),
+        null when _adminLink => const SignInScreen(role: UserRole.admin),
         null => const WelcomeScreen(),
       },
       onGenerateRoute: _route,
     );
   }
+
+  /// Web: Adresse mit ?verwaltung öffnet direkt die Anmeldung der Verwaltung,
+  /// z. B. https://5cbw4b4w5y-hash.github.io/Sahla/?verwaltung
+  static bool get _adminLink =>
+      kIsWeb && Uri.base.queryParameters.containsKey('verwaltung');
 
   /// Link aus WhatsApp: siyaha://app/fahrt?t=TOKEN öffnet die Fahrt.
   Route<void>? _route(RouteSettings settings) {

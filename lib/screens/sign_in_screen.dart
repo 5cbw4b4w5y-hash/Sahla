@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:material_ui/material_ui.dart';
 
 import '../app_scope.dart';
@@ -100,7 +102,14 @@ class _SignInScreenState extends State<SignInScreen> {
       body: Form(
         key: _form,
         child: ListView(
-          padding: const EdgeInsets.all(16),
+          // Am Rechner nicht über die ganze Breite.
+          padding: EdgeInsets.symmetric(
+            horizontal: math.max(
+              16,
+              (MediaQuery.sizeOf(context).width - 560) / 2,
+            ),
+            vertical: 16,
+          ),
           children: [
             TextFormField(
               key: const Key('name'),

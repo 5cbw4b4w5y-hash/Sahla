@@ -5,6 +5,7 @@ import 'package:flutter/foundation.dart';
 import '../data/city.dart';
 import '../data/service_kind.dart';
 import '../data/vehicle_type.dart';
+import '../models/admin_data.dart';
 import '../models/app_user.dart';
 import '../models/chauffeur.dart';
 import '../models/offer.dart';
@@ -261,4 +262,32 @@ abstract class Backend extends ChangeNotifier {
     double? lng,
     bool end = false,
   });
+
+  // Backoffice (nur Verwaltung)
+  /// Freigabe der Verwaltung auf diesem Gerät noch gültig (30 Tage)?
+  Future<bool> adminSessionOk();
+  Future<AdminOverview> adminOverview();
+  Future<List<AdminTrip>> adminTrips();
+  Future<List<AdminUserRow>> adminUsers();
+
+  /// Nummer sperren oder entsperren. Gesperrte Nummern können sich nicht
+  /// anmelden und keine Anfragen, Angebote oder Fahrzeuge anlegen.
+  Future<void> adminSetBlocked(String phone, bool blocked, {String? reason});
+
+  /// Lizenzen und Führerscheine, die in [days] Tagen ablaufen oder
+  /// schon abgelaufen sind.
+  Future<List<ExpiringItem>> adminExpiring({int days = 30});
+  Future<(List<IssueItem>, List<RatingItem>)> adminFeedback();
+
+  /// Problem erledigt: Auszahlung wieder freigeben.
+  Future<void> adminClearIssue(String requestId);
+  Future<AdminSettings> adminSettings();
+  Future<void> adminSaveSettings({
+    required num commissionPercent,
+    required String instapay,
+    required String wallet,
+  });
+
+  /// Alle anderen Geräte der Verwaltung abmelden. Ergebnis: Anzahl.
+  Future<int> adminLockOtherDevices();
 }

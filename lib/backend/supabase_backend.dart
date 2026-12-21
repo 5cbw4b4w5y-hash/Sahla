@@ -6,6 +6,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import '../data/city.dart';
 import '../data/service_kind.dart';
 import '../data/vehicle_type.dart';
+import '../models/admin_data.dart';
 import '../models/app_user.dart';
 import '../models/chauffeur.dart';
 import '../models/offer.dart';
@@ -1098,4 +1099,98 @@ class SupabaseBackend extends Backend {
       params: {'p_token': token, 'p_lat': lat, 'p_lng': lng, 'p_end': end},
     );
   }
+
+  // Backoffice
+
+  Map<String, dynamic> _map(Object? v) =>
+      Map<String, dynamic>.from((v ?? const {}) as Map);
+
+  List<Map<String, dynamic>> _list(Object? v) => [
+    for (final e in (v ?? const []) as List) _map(e),
+  ];
+
+  @override
+  Future<bool> adminSessionOk() async {
+    try {
+      return await _db.rpc<bool>('admin_session_ok');
+    } catch (_) {
+      return true; // Datenbank noch ohne Backoffice-Funktionen
+    }
+  }
+
+  @override
+  Future<AdminOverview> adminOverview() async =>
+      AdminOverview.fromJson(_map(await _db.rpc<dynamic>('admin_overview')));
+
+  @override
+  Future<List<AdminTrip>> adminTrips() async =>
+      _list(await _db.rpc<dynamic>('admin_requests'))
+          .map(AdminTrip.fromJson)
+          .toList();
+
+  @override
+  Future<List<AdminUserRow>> adminUsers() async =>
+      _list(await _db.rpc<dynamic>('admin_users'))
+          .map(AdminUserRow.fromJson)
+          .toList();
+
+  @override
+  Future<void> adminSetBlocked(
+    String phone,
+    bool blocked, {
+    String? reason,
+  }) async {
+    await _db.rpc<void>(
+      'admin_set_blocked',
+      params: {'p_phone': phone, 'p_blocked': blocked, 'p_reason': reason},
+    );
+    notifyListeners();
+  }
+
+  @override
+  Future<List<ExpiringItem>> adminExpiring({int days = 30}) async =>
+      _list(await _db.rpc<dynamic>('admin_expiring', params: {'p_days': days}))
+          .map(ExpiringItem.fromJson)
+          .toList();
+
+  @override
+  Future<(List<IssueItem>, List<RatingItem>)> adminFeedback() async {
+    final j = _map(await _db.rpc<dynamic>('admin_feedback'));
+    return (
+      _list(j['issues']).map(IssueItem.fromJson).toList(),
+      _list(j['ratings']).map(RatingItem.fromJson).toList(),
+    );
+  }
+
+  @override
+  Future<void> adminClearIssue(String requestId) async {
+    await _db.rpc<void>('admin_clear_issue', params: {'p_request': requestId});
+    notifyListeners();
+  }
+
+  @override
+  Future<AdminSettings> adminSettings() async =>
+      AdminSettings.fromJson(_map(await _db.rpc<dynamic>('admin_settings')));
+
+  @override
+  Future<void> adminSaveSettings({
+    required num commissionPercent,
+    required String instapay,
+    required String wallet,
+  }) async {
+    await _db.rpc<void>(
+      'admin_save_settings',
+      params: {
+        'p_commission': commissionPercent,
+        'p_instapay': instapay,
+        'p_wallet': wallet,
+      },
+    );
+    await _loadSettings();
+    notifyListeners();
+  }
+
+  @override
+  Future<int> adminLockOtherDevices() async =>
+      await _db.rpc<int>('admin_lock_other_devices');
 }

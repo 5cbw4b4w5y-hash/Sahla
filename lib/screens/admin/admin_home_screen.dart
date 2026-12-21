@@ -10,30 +10,190 @@ import '../../widgets/async_view.dart';
 import '../../widgets/formatting.dart';
 import '../../widgets/account_menu.dart';
 import '../../widgets/status_chip.dart';
+import '../../widgets/admin_pin.dart';
+import 'admin_sections.dart';
 import 'payments_tab.dart';
 
-/// Verwaltung: Fahrzeuge prüfen, Zahlungen bestätigen, Fahrer auszahlen.
-class AdminHomeScreen extends StatelessWidget {
+/// Verwaltung (Backoffice). Auf großen Bildschirmen mit Seitenmenü,
+/// auf dem Handy mit Menü oben links.
+class AdminHomeScreen extends StatefulWidget {
   const AdminHomeScreen({super.key});
 
   @override
+  State<AdminHomeScreen> createState() => _AdminHomeScreenState();
+}
+
+/// Bereiche des Backoffice.
+enum AdminSection {
+  overview('الرئيسية', Icons.dashboard_outlined),
+  review('المراجعة', Icons.fact_check_outlined),
+  trips('الطلبات والرحلات', Icons.route_outlined),
+  payments('المدفوعات', Icons.payments_outlined),
+  users('الشركات والسائقون', Icons.people_outline),
+  licenses('التراخيص', Icons.badge_outlined),
+  feedback('الشكاوى والتقييمات', Icons.star_outline),
+  settings('الإعدادات', Icons.settings_outlined);
+
+  const AdminSection(this.title, this.icon);
+  final String title;
+  final IconData icon;
+}
+
+class _AdminHomeScreenState extends State<AdminHomeScreen> {
+  AdminSection _section = AdminSection.overview;
+  late Future<bool> _sessionOk;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _sessionOk = AppScope.of(context).adminSessionOk();
+  }
+
+  void _go(AdminSection s) => setState(() => _section = s);
+
+  Widget _body() => switch (_section) {
+    AdminSection.overview => OverviewSection(onOpen: _go),
+    AdminSection.review => const _VehiclesTab(),
+    AdminSection.trips => const TripsSection(),
+    AdminSection.payments => const PaymentsTab(),
+    AdminSection.users => const UsersSection(),
+    AdminSection.licenses => const LicensesSection(),
+    AdminSection.feedback => const FeedbackSection(),
+    AdminSection.settings => const SettingsSection(),
+  };
+
+  @override
   Widget build(BuildContext context) {
-    return DefaultTabController(
-      length: 2,
-      child: Scaffold(
-        appBar: AppBar(
-          title: const Text('الإدارة'),
-          automaticallyImplyLeading: false,
-          actions: const [AccountMenu()],
-          bottom: const TabBar(
-            tabs: [
-              Tab(text: 'السيارات'),
-              Tab(text: 'المدفوعات'),
+    return FutureBuilder<bool>(
+      future: _sessionOk,
+      builder: (context, snap) {
+        if (!snap.hasData) {
+          return const Scaffold(
+            body: Center(child: CircularProgressIndicator()),
+          );
+        }
+        if (!snap.data!) return _expired(context);
+        return LayoutBuilder(
+          builder: (context, box) =>
+              box.maxWidth >= 900 ? _wide(context) : _narrow(context),
+        );
+      },
+    );
+  }
+
+  /// Freigabe abgelaufen (30 Tage) oder auf einem anderen Gerät beendet.
+  Widget _expired(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(
+        title: const Text('الإدارة'),
+        automaticallyImplyLeading: false,
+        actions: const [AccountMenu()],
+      ),
+      body: Center(
+        child: Padding(
+          padding: const EdgeInsets.all(24),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              const Text(
+                'انتهت صلاحية الدخول على هذا الجهاز. أدخل رمز الإدارة مرة أخرى.',
+                textAlign: TextAlign.center,
+              ),
+              const SizedBox(height: 16),
+              FilledButton(
+                key: const Key('adminRenew'),
+                onPressed: () async {
+                  if (await askAdminPin(context) && mounted) {
+                    setState(() {
+                      _sessionOk = AppScope.of(context).adminSessionOk();
+                    });
+                  }
+                },
+                child: const Text('إدخال الرمز'),
+              ),
             ],
           ),
         ),
-        body: const TabBarView(children: [_VehiclesTab(), PaymentsTab()]),
       ),
+    );
+  }
+
+  Widget _wide(BuildContext context) {
+    final theme = Theme.of(context);
+    return Scaffold(
+      body: Row(
+        children: [
+          NavigationRail(
+            key: const Key('adminRail'),
+            extended: true,
+            minExtendedWidth: 230,
+            backgroundColor: theme.colorScheme.surface,
+            selectedIndex: _section.index,
+            onDestinationSelected: (i) => _go(AdminSection.values[i]),
+            leading: Padding(
+              padding: const EdgeInsets.symmetric(vertical: 16),
+              child: Text('سياحة · الإدارة', style: theme.textTheme.titleLarge),
+            ),
+            destinations: [
+              for (final s in AdminSection.values)
+                NavigationRailDestination(
+                  icon: Icon(s.icon),
+                  label: Text(s.title),
+                ),
+            ],
+          ),
+          const VerticalDivider(width: 1),
+          Expanded(
+            child: Scaffold(
+              appBar: AppBar(
+                title: Text(_section.title),
+                automaticallyImplyLeading: false,
+                actions: const [AccountMenu()],
+              ),
+              body: Align(
+                alignment: Alignment.topCenter,
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 1100),
+                  child: _body(),
+                ),
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _narrow(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(
+        title: Text(_section.title),
+        actions: const [AccountMenu()],
+      ),
+      drawer: Drawer(
+        key: const Key('adminDrawer'),
+        child: SafeArea(
+          child: ListView(
+            children: [
+              const Padding(
+                padding: EdgeInsets.fromLTRB(16, 16, 16, 8),
+                child: Text('سياحة · الإدارة'),
+              ),
+              for (final s in AdminSection.values)
+                ListTile(
+                  leading: Icon(s.icon),
+                  title: Text(s.title),
+                  selected: s == _section,
+                  onTap: () {
+                    Navigator.of(context).pop();
+                    _go(s);
+                  },
+                ),
+            ],
+          ),
+        ),
+      ),
+      body: _body(),
     );
   }
 }

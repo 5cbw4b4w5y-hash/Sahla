@@ -3,6 +3,7 @@ import 'dart:typed_data';
 import '../data/city.dart';
 import '../data/service_kind.dart';
 import '../data/vehicle_type.dart';
+import '../models/admin_data.dart';
 import '../models/app_user.dart';
 import '../models/chauffeur.dart';
 import '../models/offer.dart';
@@ -66,6 +67,9 @@ class MemoryBackend extends Backend {
     String? companyName,
     String? nationalId,
   }) async {
+    if (role != UserRole.admin && blockedPhones.containsKey(phone)) {
+      throw StateError('blocked');
+    }
     final existing = _users.values.where(
       (u) => u.phone == phone && u.role == role,
     );
@@ -110,6 +114,7 @@ class MemoryBackend extends Backend {
 
   @override
   Future<AppUser?> signInWithPhone(String phone) async {
+    if (blockedPhones.containsKey(phone)) throw StateError('blocked');
     final found = _users.values.where((u) => u.phone == phone).toList();
     if (found.isEmpty) return null;
     _user = found.last;
@@ -1000,4 +1005,246 @@ class MemoryBackend extends Backend {
       driverPhone: ahmed.phone,
     );
   }
+
+  // Backoffice
+
+  /// Gesperrte Nummern mit Grund.
+  final blockedPhones = <String, String?>{};
+
+  /// Für Tests: Freigabe der Verwaltung abgelaufen.
+  bool adminSessionValid = true;
+
+  num _commission = 0;
+
+  @override
+  Future<bool> adminSessionOk() async => adminSessionValid;
+
+  bool _soon(DateTime d, int days) {
+    final now = _clock();
+    final today = DateTime(now.year, now.month, now.day);
+    return !d.isAfter(today.add(Duration(days: days)));
+  }
+
+  @override
+  Future<AdminOverview> adminOverview() async {
+    final now = _clock();
+    final pays = _payments.values;
+    bool sameDay(DateTime d) =>
+        d.year == now.year && d.month == now.month && d.day == now.day;
+    return AdminOverview({
+      'vehicles_pending': _vehicles
+          .where((v) => v.review == ReviewStatus.pending)
+          .length,
+      'chauffeurs_pending': _chauffeurs
+          .where((c) => c.review == ReviewStatus.pending)
+          .length,
+      'payments_reported': pays
+          .where((p) => p.status == PaymentStatus.reported)
+          .length,
+      'payouts_open': pays
+          .where((p) => p.status == PaymentStatus.confirmed && !p.paidOut)
+          .length,
+      'issues_open': pays.where((p) => p.issue != null && !p.paidOut).length,
+      'requests_open': _requests
+          .where(
+            (r) => r.status == RequestStatus.open && r.pickupAt.isAfter(now),
+          )
+          .length,
+      'trips_today': _requests
+          .where((r) => r.status == RequestStatus.booked && sameDay(r.pickupAt))
+          .length,
+      'trips_upcoming': _requests
+          .where(
+            (r) => r.status == RequestStatus.booked && r.pickupAt.isAfter(now),
+          )
+          .length,
+      'customers': _users.values
+          .where((u) => u.role == UserRole.customer)
+          .length,
+      'drivers': _users.values.where((u) => u.role == UserRole.driver).length,
+      'blocked': blockedPhones.length,
+      'expiring': (await adminExpiring()).length,
+      'revenue_month': pays
+          .where((p) => p.status == PaymentStatus.confirmed)
+          .fold(0, (s, p) => s + p.amount - p.driverAmount),
+      'volume_month': pays
+          .where((p) => p.status == PaymentStatus.confirmed)
+          .fold(0, (s, p) => s + p.amount),
+    });
+  }
+
+  @override
+  Future<List<AdminTrip>> adminTrips() async {
+    final list = [
+      for (final r in _requests)
+        () {
+          final accepted = _offers
+              .where(
+                (o) => o.requestId == r.id && o.status == OfferStatus.accepted,
+              )
+              .firstOrNull;
+          final pay = _payments[r.id];
+          return AdminTrip(
+            id: r.id,
+            city: r.city.name,
+            from: r.from,
+            to: r.to,
+            pickupAt: r.pickupAt,
+            passengers: r.passengers,
+            vehicleType: r.vehicleType,
+            status: r.status,
+            customer: r.customerName,
+            customerPhone: _users[r.customerId]?.phone ?? '',
+            offers: _offers.where((o) => o.requestId == r.id).length,
+            driver: accepted?.driverName,
+            driverPhone: accepted == null
+                ? null
+                : _users[accepted.driverId]?.phone,
+            customerPrice: accepted?.customerPrice,
+            driverPrice: accepted?.driverPrice,
+            payment: pay?.status,
+            paidOut: pay?.paidOut ?? false,
+            issue: pay?.issue,
+            stars: _tripRatings[r.id],
+          );
+        }(),
+    ]..sort((a, b) => b.pickupAt.compareTo(a.pickupAt));
+    return list;
+  }
+
+  @override
+  Future<List<AdminUserRow>> adminUsers() async => [
+    for (final u in _users.values.where((u) => u.role != UserRole.admin))
+      AdminUserRow(
+        id: u.id,
+        role: u.role,
+        name: u.name,
+        phone: u.phone,
+        company: u.companyName,
+        createdAt: _clock(),
+        blocked: blockedPhones.containsKey(u.phone),
+        blockReason: blockedPhones[u.phone],
+        requests: _requests.where((r) => r.customerId == u.id).length,
+        vehicles: _vehicles.where((v) => v.driverId == u.id).length,
+        trips: _offers
+            .where(
+              (o) => o.driverId == u.id && o.status == OfferStatus.accepted,
+            )
+            .length,
+        rating: (_ratings[u.id] ?? const []).isEmpty
+            ? null
+            : _ratings[u.id]!.reduce((a, b) => a + b) / _ratings[u.id]!.length,
+        ratings: (_ratings[u.id] ?? const []).length,
+      ),
+  ];
+
+  @override
+  Future<void> adminSetBlocked(
+    String phone,
+    bool blocked, {
+    String? reason,
+  }) async {
+    if (blocked) {
+      blockedPhones[phone] = reason;
+    } else {
+      blockedPhones.remove(phone);
+    }
+    notifyListeners();
+  }
+
+  @override
+  Future<List<ExpiringItem>> adminExpiring({int days = 30}) async => [
+    for (final v in _vehicles.where(
+      (v) => v.review == ReviewStatus.approved && _soon(v.licenseExpires, days),
+    ))
+      ExpiringItem(
+        isVehicle: true,
+        id: v.id,
+        title: '${v.model} ${v.year} · ${v.plate}',
+        expires: v.licenseExpires,
+        owner: _users[v.driverId]?.name ?? '',
+        ownerPhone: _users[v.driverId]?.phone ?? '',
+      ),
+    for (final c in _chauffeurs.where(
+      (c) => c.review == ReviewStatus.approved && _soon(c.licenseExpires, days),
+    ))
+      ExpiringItem(
+        isVehicle: false,
+        id: c.id,
+        title: '${c.name} · ${c.phone}',
+        expires: c.licenseExpires,
+        owner: _users[c.providerId]?.name ?? '',
+        ownerPhone: _users[c.providerId]?.phone ?? '',
+      ),
+  ]..sort((a, b) => a.expires.compareTo(b.expires));
+
+  @override
+  Future<(List<IssueItem>, List<RatingItem>)> adminFeedback() async {
+    String route(String id) {
+      final r = _requests.where((r) => r.id == id).firstOrNull;
+      return r == null ? '' : '${r.from} - ${r.to}';
+    }
+
+    return (
+      [
+        for (final p in _payments.values.where((p) => p.issue != null))
+          IssueItem(
+            requestId: p.requestId,
+            text: p.issue!,
+            route: route(p.requestId),
+            customer: p.customerName,
+            customerPhone: _users[p.customerId]?.phone ?? '',
+            driver: p.driverName,
+            driverPhone: p.driverPhone,
+            pickupAt: p.pickupAt,
+            paidOut: p.paidOut,
+          ),
+      ],
+      [
+        for (final e in _tripRatings.entries)
+          RatingItem(
+            stars: e.value,
+            route: route(e.key),
+            customer:
+                _requests
+                    .where((r) => r.id == e.key)
+                    .firstOrNull
+                    ?.customerName ??
+                '',
+            driver: _payments[e.key]?.driverName ?? '',
+          ),
+      ],
+    );
+  }
+
+  @override
+  Future<void> adminClearIssue(String requestId) async {
+    final p = _payments[requestId];
+    if (p != null) _payments[requestId] = p.copyWith(clearIssue: true);
+    notifyListeners();
+  }
+
+  @override
+  Future<AdminSettings> adminSettings() async => AdminSettings(
+    commissionPercent: _commission,
+    instapay: payInfoValue.instapay,
+    wallet: payInfoValue.wallet,
+  );
+
+  @override
+  Future<void> adminSaveSettings({
+    required num commissionPercent,
+    required String instapay,
+    required String wallet,
+  }) async {
+    _commission = commissionPercent;
+    payInfoValue = PayInfo(
+      instapay: instapay.trim().isEmpty ? null : instapay.trim(),
+      wallet: wallet.trim().isEmpty ? null : wallet.trim(),
+    );
+    notifyListeners();
+  }
+
+  @override
+  Future<int> adminLockOtherDevices() async => 0;
 }
