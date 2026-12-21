@@ -9,7 +9,7 @@
 --    my_profile(), fremde Nummern nur über contact_phones() und
 --    trip_contact(). Hinweis: Mit Spaltenrechten scheitert ein Upsert
 --    (insert ... on conflict) auf profiles; die App nutzt update, sonst insert.
-revoke select on profiles from authenticated;
+revoke select on profiles from authenticated, anon;
 grant select (id, role, name, company_name, created_at, services)
   on profiles to authenticated;
 
