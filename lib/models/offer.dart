@@ -27,7 +27,11 @@ class Offer {
     this.chauffeurName = '',
     this.chauffeurPhone = '',
     this.chauffeurIsSelf = false,
+    this.vehiclePhotos = const [],
   });
+
+  /// Fotos des angebotenen Fahrzeugs (Pfade im Speicher).
+  final List<String> vehiclePhotos;
 
   /// Wer fährt (vom Anbieter gewählt).
   final String? chauffeurId;
@@ -58,23 +62,34 @@ class Offer {
   /// Preis, den die Reiseagentur zahlt (EGP).
   int get customerPrice => storedCustomerPrice ?? customerPriceFor(driverPrice);
 
-  Offer copyWith({OfferStatus? status}) => Offer(
+  Offer copyWith({
+    OfferStatus? status,
+    String? vehicleId,
+    String? vehicleModel,
+    int? vehicleYear,
+    String? chauffeurId,
+    String? chauffeurName,
+    String? chauffeurPhone,
+    bool? chauffeurIsSelf,
+    List<String>? vehiclePhotos,
+  }) => Offer(
     id: id,
     requestId: requestId,
     driverId: driverId,
     driverName: driverName,
-    vehicleId: vehicleId,
-    vehicleModel: vehicleModel,
-    vehicleYear: vehicleYear,
+    vehicleId: vehicleId ?? this.vehicleId,
+    vehicleModel: vehicleModel ?? this.vehicleModel,
+    vehicleYear: vehicleYear ?? this.vehicleYear,
     driverPrice: driverPrice,
     status: status ?? this.status,
     createdAt: createdAt,
     ratingAverage: ratingAverage,
     ratingCount: ratingCount,
     storedCustomerPrice: storedCustomerPrice,
-    chauffeurId: chauffeurId,
-    chauffeurName: chauffeurName,
-    chauffeurPhone: chauffeurPhone,
-    chauffeurIsSelf: chauffeurIsSelf,
+    chauffeurId: chauffeurId ?? this.chauffeurId,
+    chauffeurName: chauffeurName ?? this.chauffeurName,
+    chauffeurPhone: chauffeurPhone ?? this.chauffeurPhone,
+    chauffeurIsSelf: chauffeurIsSelf ?? this.chauffeurIsSelf,
+    vehiclePhotos: vehiclePhotos ?? this.vehiclePhotos,
   );
 }

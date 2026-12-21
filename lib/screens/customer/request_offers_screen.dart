@@ -10,6 +10,8 @@ import '../../widgets/formatting.dart';
 import '../../widgets/issue_button.dart';
 import '../../widgets/payment_card.dart';
 import '../../widgets/tracking_card.dart';
+import '../../widgets/trip_contact_card.dart';
+import '../../widgets/vehicle_photos.dart';
 import '../../widgets/rate_trip.dart';
 import '../../widgets/request_summary.dart';
 import '../../widgets/status_chip.dart';
@@ -45,6 +47,8 @@ class RequestOffersScreen extends StatelessWidget {
               ),
               const SizedBox(height: 8),
               if (payment != null) PaymentCard(payment: payment),
+              if (request.status == RequestStatus.booked)
+                TripContactCard(requestId: request.id),
               if (request.status == RequestStatus.booked)
                 TrackingCard(requestId: request.id),
               if (payment != null) IssueButton(payment: payment),
@@ -140,6 +144,7 @@ class _OfferCard extends StatelessWidget {
               '${offer.vehicleModel} موديل ${offer.vehicleYear}',
               style: theme.textTheme.bodyMedium,
             ),
+            VehiclePhotoStrip(paths: offer.vehiclePhotos),
             const SizedBox(height: 12),
             switch (offer.status) {
               OfferStatus.accepted => const Align(

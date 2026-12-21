@@ -7,6 +7,7 @@ import '../models/app_user.dart';
 import '../models/chauffeur.dart';
 import '../models/offer.dart';
 import '../models/payment.dart';
+import '../models/trip_contact.dart';
 import '../models/trip_position.dart';
 import '../models/trip_request.dart';
 import '../models/vehicle.dart';
@@ -210,9 +211,18 @@ class MemoryBackend extends Backend {
     required int year,
     required DateTime licenseExpires,
     Uint8List? licensePhoto,
+    String color = '',
+    String ownerName = '',
+    int? seats,
+    String chassisNo = '',
+    List<Uint8List> photos = const [],
   }) async {
     final id = _id();
     if (licensePhoto != null) _photos[id] = licensePhoto;
+    final paths = [for (var i = 0; i < photos.length; i++) 'mem/$id/car-$i'];
+    for (var i = 0; i < photos.length; i++) {
+      _photos[paths[i]] = photos[i];
+    }
     _vehicles.add(
       Vehicle(
         id: id,
@@ -224,10 +234,33 @@ class MemoryBackend extends Backend {
         year: year,
         licenseExpires: licenseExpires,
         review: ReviewStatus.pending,
+        color: color,
+        ownerName: ownerName,
+        seats: seats,
+        chassisNo: chassisNo,
+        photos: paths,
       ),
     );
     notifyListeners();
   }
+
+  @override
+  Future<void> setVehiclePhotos(
+    String vehicleId,
+    List<Uint8List> photos,
+  ) async {
+    final stamp = _nextId++;
+    final paths = [
+      for (var i = 0; i < photos.length; i++) 'mem/$vehicleId/car-$stamp-$i',
+    ];
+    for (var i = 0; i < photos.length; i++) {
+      _photos[paths[i]] = photos[i];
+    }
+    _replaceVehicle(vehicleId, (v) => v.copyWith(photos: paths));
+  }
+
+  @override
+  Future<Uint8List?> vehiclePhoto(String path) async => _photos[path];
 
   @override
   Future<void> renewLicense(
@@ -334,7 +367,10 @@ class MemoryBackend extends Backend {
 
   @override
   Future<List<Offer>> offersFor(String requestId) async {
-    final list = _offers.where((o) => o.requestId == requestId).toList();
+    final list = _offers.where((o) => o.requestId == requestId).map((o) {
+      final v = _vehicles.where((v) => v.id == o.vehicleId).firstOrNull;
+      return v == null ? o : o.copyWith(vehiclePhotos: v.photos);
+    }).toList();
     list.sort((a, b) => a.driverPrice.compareTo(b.driverPrice));
     return list;
   }
@@ -425,6 +461,115 @@ class MemoryBackend extends Backend {
       ),
     );
     notifyListeners();
+  }
+
+  /// Verlauf der Tauschs je Anfrage (Grund, Zeit).
+  final _changes = <String, List<(String, DateTime)>>{};
+
+  @override
+  Future<void> changeOffer(
+    String requestId, {
+    String? vehicleId,
+    String? chauffeurId,
+    required String reason,
+  }) async {
+    final i = _offers.indexWhere(
+      (o) =>
+          o.requestId == requestId &&
+          o.status == OfferStatus.accepted &&
+          o.driverId == _me.id,
+    );
+    final request = _requests.where((r) => r.id == requestId).firstOrNull;
+    if (i < 0 || request == null || request.status != RequestStatus.booked) {
+      throw StateError('not allowed');
+    }
+    if (_positions[requestId]?.started ?? false) {
+      throw StateError('trip already started');
+    }
+    if (reason.trim().isEmpty) throw StateError('reason required');
+    final old = _offers[i];
+    final day = request.pickupAt;
+    var next = old;
+    if (request.service == ServiceKind.transport) {
+      final v = _vehicles.firstWhere((v) => v.id == vehicleId);
+      final oldV = _vehicles.where((x) => x.id == old.vehicleId).firstOrNull;
+      final wanted = request.vehicleType ?? oldV?.type ?? v.type;
+      if (v.driverId != _me.id || !v.canWork(day)) {
+        throw StateError('vehicle not allowed');
+      }
+      if (v.type.index < wanted.index ||
+          (oldV != null && v.type.index < oldV.type.index)) {
+        throw StateError('downgrade not allowed');
+      }
+      final c = _chauffeurs.firstWhere((c) => c.id == chauffeurId);
+      if (c.providerId != _me.id || !c.canDrive(v.type, day)) {
+        throw StateError('chauffeur not allowed for this vehicle');
+      }
+      next = old.copyWith(
+        vehicleId: v.id,
+        vehicleModel: v.model,
+        vehicleYear: v.year,
+        chauffeurId: c.id,
+        chauffeurName: c.name,
+        chauffeurPhone: c.phone,
+        chauffeurIsSelf: c.isSelf,
+      );
+    }
+    _offers[i] = next;
+    (_changes[requestId] ??= []).add((reason.trim(), _clock()));
+    notifyListeners();
+  }
+
+  @override
+  Future<TripContact?> tripContact(String requestId) async {
+    final o = _offers
+        .where(
+          (o) => o.requestId == requestId && o.status == OfferStatus.accepted,
+        )
+        .firstOrNull;
+    final r = _requests.where((r) => r.id == requestId).firstOrNull;
+    if (o == null || r == null) return null;
+    final me = _me.id;
+    if (me != o.driverId && me != r.customerId && _me.role != UserRole.admin) {
+      return null;
+    }
+    final last = _changes[requestId]?.lastOrNull;
+    final paid = _payments[requestId]?.status == PaymentStatus.confirmed;
+    if (!paid) {
+      return TripContact(
+        paid: false,
+        lastChangeReason: last?.$1,
+        lastChangeAt: last?.$2,
+      );
+    }
+    if (me == o.driverId) {
+      final c = _users[r.customerId];
+      return TripContact(
+        paid: true,
+        customerName: c?.name ?? r.customerName,
+        customerPhone: c?.phone ?? '',
+        lastChangeReason: last?.$1,
+        lastChangeAt: last?.$2,
+      );
+    }
+    final v = _vehicles.where((v) => v.id == o.vehicleId).firstOrNull;
+    final provider = _users[o.driverId];
+    return TripContact(
+      paid: true,
+      chauffeurName: o.chauffeurName.isEmpty ? o.driverName : o.chauffeurName,
+      chauffeurPhone: o.chauffeurPhone.isEmpty
+          ? provider?.phone ?? ''
+          : o.chauffeurPhone,
+      providerName: (provider?.companyName ?? '').isNotEmpty
+          ? provider!.companyName!
+          : o.driverName,
+      providerPhone: provider?.phone ?? '',
+      vehicleModel: v?.model ?? o.vehicleModel,
+      vehicleYear: v?.year ?? o.vehicleYear,
+      plate: v?.plate ?? '',
+      lastChangeReason: last?.$1,
+      lastChangeAt: last?.$2,
+    );
   }
 
   @override

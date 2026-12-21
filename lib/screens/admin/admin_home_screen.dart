@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../app_scope.dart';
 import '../../models/chauffeur.dart';
 import '../../models/vehicle.dart';
+import '../../widgets/vehicle_photos.dart';
 import '../../widgets/async_view.dart';
 import '../../widgets/formatting.dart';
 import '../../widgets/account_menu.dart';
@@ -335,11 +336,19 @@ class _ReviewCard extends StatelessWidget {
               builder: (context, snap) => Text('السائق: ${snap.data ?? ''}'),
             ),
             Text('${vehicle.type.nameAr} · ${vehicle.plate}'),
+            if (vehicle.color.isNotEmpty) Text('اللون: ${vehicle.color}'),
+            if (vehicle.ownerName.isNotEmpty)
+              Text('المالك في الرخصة: ${vehicle.ownerName}'),
+            if (vehicle.seats != null)
+              Text('عدد الركاب في الرخصة: ${vehicle.seats}'),
+            if (vehicle.chassisNo.isNotEmpty)
+              Text('رقم الشاسيه: ${vehicle.chassisNo}'),
             Text(
               'الترخيص ساري حتى ${formatDate(context, vehicle.licenseExpires)}',
             ),
             const SizedBox(height: 8),
             LicensePhotoView(vehicle),
+            VehiclePhotoStrip(paths: vehicle.photos),
             const SizedBox(height: 12),
             Row(
               children: [

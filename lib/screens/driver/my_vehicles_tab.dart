@@ -8,6 +8,7 @@ import '../../widgets/async_view.dart';
 import '../../widgets/formatting.dart';
 import '../../widgets/license_photo_picker.dart';
 import '../../widgets/status_chip.dart';
+import '../../widgets/vehicle_photos.dart';
 import 'add_vehicle_screen.dart';
 
 /// Fahrzeuge des Fahrers mit Status. Abgelaufene Lizenz = gesperrt,
@@ -110,13 +111,35 @@ class _VehicleCard extends StatelessWidget {
               ],
             ),
             const SizedBox(height: 6),
-            Text('${vehicle.type.nameAr} · ${vehicle.plate}'),
+            Text(
+              [
+                vehicle.type.nameAr,
+                if (vehicle.color.isNotEmpty) vehicle.color,
+                vehicle.plate,
+              ].join(' · '),
+            ),
             Text(
               'الترخيص ساري حتى ${formatDate(context, vehicle.licenseExpires)}',
               style: theme.textTheme.bodyMedium,
             ),
             if (state == VehicleState.rejected && vehicle.rejectReason != null)
               Text('السبب: ${vehicle.rejectReason}'),
+            VehiclePhotoStrip(paths: vehicle.photos),
+            Align(
+              alignment: AlignmentDirectional.centerStart,
+              child: TextButton.icon(
+                key: Key('carPhotos-${vehicle.id}'),
+                icon: const Icon(Icons.photo_camera),
+                label: Text(
+                  vehicle.photos.isEmpty ? 'أضف صور السيارة' : 'تغيير الصور',
+                ),
+                onPressed: () => Navigator.of(context).push(
+                  MaterialPageRoute<void>(
+                    builder: (_) => VehiclePhotosScreen(vehicle: vehicle),
+                  ),
+                ),
+              ),
+            ),
             if (state == VehicleState.frozen) ...[
               const SizedBox(height: 8),
               const Text(

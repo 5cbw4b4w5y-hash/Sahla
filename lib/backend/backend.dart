@@ -9,6 +9,7 @@ import '../models/app_user.dart';
 import '../models/chauffeur.dart';
 import '../models/offer.dart';
 import '../models/payment.dart';
+import '../models/trip_contact.dart';
 import '../models/trip_position.dart';
 import '../models/trip_request.dart';
 import '../models/vehicle.dart';
@@ -100,7 +101,18 @@ abstract class Backend extends ChangeNotifier {
     required int year,
     required DateTime licenseExpires,
     Uint8List? licensePhoto,
+    String color = '',
+    String ownerName = '',
+    int? seats,
+    String chassisNo = '',
+    List<Uint8List> photos = const [],
   });
+
+  /// Fotos eines Fahrzeugs ersetzen (Reihenfolge wie VehiclePhotoSlot).
+  Future<void> setVehiclePhotos(String vehicleId, List<Uint8List> photos);
+
+  /// Ein Fahrzeugfoto laden (für Anbieter, Agentur, Verwaltung).
+  Future<Uint8List?> vehiclePhoto(String path);
 
   /// Neue Lizenz mit Foto eintragen: Fahrzeug geht zurück in die Prüfung.
   Future<void> renewLicense(
@@ -154,6 +166,20 @@ abstract class Backend extends ChangeNotifier {
   });
   Future<List<Offer>> myOffers();
   Future<TripRequest?> requestById(String id);
+
+  /// Anbieter: nach der Buchung anderes Fahrzeug oder anderen Fahrer
+  /// einsetzen. Nur bis zum Start der Fahrt, nur gleiche oder größere
+  /// Klasse, Lizenz und Führerschein am Fahrttag gültig. [reason] ist Pflicht.
+  Future<void> changeOffer(
+    String requestId, {
+    String? vehicleId,
+    String? chauffeurId,
+    required String reason,
+  });
+
+  /// Kontakt der gebuchten Fahrt; Telefonnummern erst nach bestätigter
+  /// Zahlung. null, wenn die Fahrt nicht gebucht ist.
+  Future<TripContact?> tripContact(String requestId);
 
   // Bewertungen
   /// Sterne, die ich als Agentur für diese Fahrt gegeben habe, sonst null.

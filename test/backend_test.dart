@@ -314,4 +314,134 @@ void main() {
     await asDriver();
     expect(await b.openRequestsForDriver(), isEmpty);
   });
+
+  test('Telefon nach Zahlung, Tausch nur gleich oder größer', () async {
+    await asDriver();
+    Future<String> car(VehicleType t, DateTime expires) async {
+      await b.addVehicle(
+        type: t,
+        model: t.name,
+        plate: t.name,
+        year: 2022,
+        licenseExpires: expires,
+        color: 'أبيض',
+        ownerName: 'نايل ترانس',
+        photos: [
+          Uint8List.fromList([1]),
+          Uint8List.fromList([2]),
+        ],
+      );
+      return (await b.myVehicles()).last.id;
+    }
+
+    final limo = await car(VehicleType.limousine, DateTime(2028, 1, 1));
+    final van = await car(VehicleType.van16, DateTime(2028, 1, 1));
+    // Lizenz läuft vor dem Fahrttag ab.
+    final old = await car(VehicleType.minibus, DateTime(2027, 1, 11));
+    for (final (name, phone) in [
+      ('محمود', '01100000001'),
+      ('حسن', '01100000002'),
+    ]) {
+      await b.addChauffeur(
+        name: name,
+        phone: phone,
+        grade: LicenseGrade.third,
+        licenseExpires: DateTime(2028, 1, 1),
+        licensePhoto: Uint8List.fromList([1]),
+      );
+    }
+    final ch = await b.myChauffeurs();
+    expect((await b.myVehicles()).first.photos, hasLength(2));
+
+    await asAdmin();
+    for (final v in [limo, van, old]) {
+      await b.reviewVehicle(v, approve: true);
+    }
+    for (final c in ch) {
+      await b.reviewChauffeur(c.id, approve: true);
+    }
+
+    await asCustomer();
+    await b.createRequest(
+      city: City.luxor,
+      from: 'فندق',
+      to: 'الكرنك',
+      pickupAt: DateTime(2027, 1, 15, 9),
+      passengers: 2,
+      vehicleType: VehicleType.limousine,
+    );
+    final request = (await b.myRequests()).single;
+
+    await asDriver();
+    await b.sendOffer(
+      requestId: request.id,
+      vehicleId: limo,
+      chauffeurId: ch[0].id,
+      driverPrice: 800,
+    );
+
+    await asCustomer();
+    final offer = (await b.offersFor(request.id)).single;
+    expect(offer.vehiclePhotos, hasLength(2));
+    await b.acceptOffer(offer.id);
+
+    // Vor der Zahlung: keine Nummer.
+    var contact = (await b.tripContact(request.id))!;
+    expect(contact.paid, isFalse);
+    expect(contact.chauffeurPhone, isEmpty);
+
+    // Tausch: Grund Pflicht, kein Downgrade, Lizenz am Fahrttag gültig.
+    await asDriver();
+    await expectLater(
+      b.changeOffer(
+        request.id,
+        vehicleId: van,
+        chauffeurId: ch[1].id,
+        reason: '',
+      ),
+      throwsStateError,
+    );
+    await expectLater(
+      b.changeOffer(
+        request.id,
+        vehicleId: old,
+        chauffeurId: ch[1].id,
+        reason: 'x',
+      ),
+      throwsStateError,
+    );
+    await b.changeOffer(
+      request.id,
+      vehicleId: van,
+      chauffeurId: ch[1].id,
+      reason: 'عطل في السيارة',
+    );
+    await expectLater(
+      b.changeOffer(
+        request.id,
+        vehicleId: limo,
+        chauffeurId: ch[0].id,
+        reason: 'x',
+      ),
+      throwsStateError,
+    );
+
+    await asCustomer();
+    await b.reportPayment(request.id, method: PayMethod.instapay);
+    expect((await b.tripContact(request.id))!.paid, isFalse);
+    await asAdmin();
+    await b.confirmPayment(request.id);
+
+    await asCustomer();
+    contact = (await b.tripContact(request.id))!;
+    expect(contact.paid, isTrue);
+    expect(contact.chauffeurName, 'حسن');
+    expect(contact.chauffeurPhone, '01100000002');
+    expect(contact.plate, 'van16');
+    expect(contact.lastChangeReason, 'عطل في السيارة');
+
+    await asDriver();
+    contact = (await b.tripContact(request.id))!;
+    expect(contact.customerPhone, '01000000011');
+  });
 }

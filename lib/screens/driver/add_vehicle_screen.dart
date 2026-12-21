@@ -6,9 +6,11 @@ import '../../app_scope.dart';
 import '../../data/vehicle_type.dart';
 import '../../widgets/formatting.dart';
 import '../../widgets/license_photo_picker.dart';
+import '../../widgets/vehicle_photos.dart';
 
 /// Fahrzeug eintragen. Danach prüft das App-Team und gibt frei.
-/// Foto der Lizenz kommt, sobald die Datenbank verbunden ist.
+/// Pflicht: Klasse, Modell, Baujahr, Kennzeichen, Farbe, Halter laut Lizenz,
+/// Ablaufdatum, Lizenzfoto, vier Fahrzeugfotos. Freiwillig: Sitzplätze, Fahrgestellnummer.
 class AddVehicleScreen extends StatefulWidget {
   const AddVehicleScreen({super.key});
 
@@ -23,10 +25,15 @@ class _AddVehicleScreenState extends State<AddVehicleScreen> {
   final _plate = TextEditingController();
   final _year = TextEditingController();
   final _otherModelText = TextEditingController();
+  final _color = TextEditingController();
+  final _owner = TextEditingController();
+  final _seats = TextEditingController();
+  final _chassis = TextEditingController();
   VehicleType _type = VehicleType.van16;
   String? _model;
   DateTime? _licenseExpires;
   Uint8List? _photo;
+  List<Uint8List?> _carPhotos = VehiclePhotosPicker.empty();
   bool _busy = false;
 
   @override
@@ -34,6 +41,10 @@ class _AddVehicleScreenState extends State<AddVehicleScreen> {
     _plate.dispose();
     _year.dispose();
     _otherModelText.dispose();
+    _color.dispose();
+    _owner.dispose();
+    _seats.dispose();
+    _chassis.dispose();
     super.dispose();
   }
 
@@ -62,6 +73,12 @@ class _AddVehicleScreenState extends State<AddVehicleScreen> {
           .showSnackBar(const SnackBar(content: Text('أضف صورة الترخيص')));
       return;
     }
+    if (!VehiclePhotosPicker.complete(_carPhotos)) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('أضف صور السيارة الأربع المطلوبة')),
+      );
+      return;
+    }
     setState(() => _busy = true);
     await AppScope.of(context).addVehicle(
       type: _type,
@@ -70,6 +87,11 @@ class _AddVehicleScreenState extends State<AddVehicleScreen> {
       year: int.parse(_year.text),
       licenseExpires: _licenseExpires!,
       licensePhoto: _photo,
+      color: _color.text.trim(),
+      ownerName: _owner.text.trim(),
+      seats: int.tryParse(westernDigits(_seats.text.trim())),
+      chassisNo: westernDigits(_chassis.text.trim()).toUpperCase(),
+      photos: _carPhotos.whereType<Uint8List>().toList(),
     );
     if (mounted) Navigator.of(context).pop();
   }
@@ -124,7 +146,27 @@ class _AddVehicleScreenState extends State<AddVehicleScreen> {
             TextFormField(
               key: const Key('plate'),
               controller: _plate,
-              decoration: const InputDecoration(labelText: 'رقم اللوحة'),
+              decoration: const InputDecoration(
+                labelText: 'رقم اللوحة',
+                hintText: 'الأرقام والحروف كما في اللوحة',
+              ),
+              validator: _required,
+            ),
+            const SizedBox(height: 12),
+            TextFormField(
+              key: const Key('color'),
+              controller: _color,
+              decoration: const InputDecoration(labelText: 'لون السيارة'),
+              validator: _required,
+            ),
+            const SizedBox(height: 12),
+            TextFormField(
+              key: const Key('owner'),
+              controller: _owner,
+              decoration: const InputDecoration(
+                labelText: 'اسم المالك كما في الرخصة',
+                hintText: 'اسم الشركة أو الشخص',
+              ),
               validator: _required,
             ),
             const SizedBox(height: 12),
@@ -140,6 +182,29 @@ class _AddVehicleScreenState extends State<AddVehicleScreen> {
                 }
                 return null;
               },
+            ),
+            const SizedBox(height: 12),
+            TextFormField(
+              key: const Key('seats'),
+              controller: _seats,
+              keyboardType: TextInputType.number,
+              decoration: const InputDecoration(
+                labelText: 'عدد الركاب في الرخصة (اختياري)',
+              ),
+              validator: (v) {
+                final t = westernDigits((v ?? '').trim());
+                if (t.isEmpty) return null;
+                final n = int.tryParse(t);
+                return (n == null || n < 1 || n > 80) ? 'رقم غير صحيح' : null;
+              },
+            ),
+            const SizedBox(height: 12),
+            TextFormField(
+              key: const Key('chassis'),
+              controller: _chassis,
+              decoration: const InputDecoration(
+                labelText: 'رقم الشاسيه (اختياري)',
+              ),
             ),
             const SizedBox(height: 16),
             OutlinedButton.icon(
@@ -159,6 +224,11 @@ class _AddVehicleScreenState extends State<AddVehicleScreen> {
             LicensePhotoPicker(
               photo: _photo,
               onChanged: (p) => setState(() => _photo = p),
+            ),
+            const SizedBox(height: 24),
+            VehiclePhotosPicker(
+              photos: _carPhotos,
+              onChanged: (p) => setState(() => _carPhotos = p),
             ),
             const SizedBox(height: 24),
             FilledButton(

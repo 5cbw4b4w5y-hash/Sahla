@@ -8,7 +8,9 @@ import '../../widgets/formatting.dart';
 import '../../widgets/rate_trip.dart';
 import '../../widgets/request_summary.dart';
 import '../../widgets/status_chip.dart';
+import '../../widgets/trip_contact_card.dart';
 import '../../widgets/trip_link_button.dart';
+import 'change_offer_sheet.dart';
 
 class MyOffersTab extends StatelessWidget {
   const MyOffersTab({super.key});
@@ -56,7 +58,13 @@ class MyOffersTab extends StatelessWidget {
                           Text('سعرك: ${formatPrice(o.driverPrice)}'),
                           if (o.status == OfferStatus.accepted) ...[
                             _PayoutLine(requestId: o.requestId),
+                            TripContactCard(
+                              requestId: o.requestId,
+                              forProvider: true,
+                            ),
                             TripLinkButton(offer: o),
+                            if (r != null)
+                              ChangeOfferButton(offer: o, request: r),
                           ],
                         ],
                       );

@@ -10,6 +10,7 @@ import '../models/app_user.dart';
 import '../models/chauffeur.dart';
 import '../models/offer.dart';
 import '../models/payment.dart';
+import '../models/trip_contact.dart';
 import '../models/trip_position.dart';
 import '../models/trip_request.dart';
 import '../models/vehicle.dart';
@@ -44,7 +45,7 @@ class SupabaseBackend extends Backend {
   Future<void> restore() async {
     final uid = _db.auth.currentUser?.id;
     if (uid == null) return;
-    final row = await _db.from('profiles').select().eq('id', uid).maybeSingle();
+    final row = await _myProfile();
     if (row != null) {
       _user = _profile(row);
       await _loadSettings();
@@ -147,6 +148,30 @@ class SupabaseBackend extends Backend {
 
   String get _uid => _db.auth.currentUser!.id;
 
+  /// Eigenes Profil mit Telefonnummer (die Spalte ist sonst gesperrt).
+  Future<Map<String, dynamic>?> _myProfile() async {
+    final row = await _db.rpc<dynamic>('my_profile');
+    if (row is Map<String, dynamic> && row['id'] != null) return row;
+    if (row is List && row.isNotEmpty) {
+      final first = row.first as Map<String, dynamic>;
+      if (first['id'] != null) return first;
+    }
+    return null;
+  }
+
+  /// Telefonnummern, soweit die Datenbank sie mir zeigt (sonst fehlen sie).
+  Future<Map<String, String>> _phones(Iterable<String> ids) async {
+    if (ids.isEmpty) return {};
+    final rows = await _db.rpc<List<dynamic>>(
+      'contact_phones',
+      params: {'p_ids': ids.toSet().toList()},
+    );
+    return {
+      for (final r in rows.cast<Map<String, dynamic>>())
+        if (r['phone'] != null) r['id'] as String: r['phone'] as String,
+    };
+  }
+
   static AppUser _profile(Map<String, dynamic> r) => AppUser(
     id: r['id'] as String,
     role: UserRole.values.byName(r['role'] as String),
@@ -179,17 +204,23 @@ class SupabaseBackend extends Backend {
         params: {'p_phone': phone, 'p_role': role.name},
       );
     } catch (_) {}
-    final row = await _db
+    // Kein Upsert: Telefonnummern sind nur über my_profile() lesbar, und
+    // ein Upsert bräuchte Leserechte auf alle Spalten.
+    final data = {
+      'role': role.name,
+      'name': name,
+      'phone': phone,
+      'company_name': companyName,
+    };
+    final updated = await _db
         .from('profiles')
-        .upsert({
-          'id': _uid,
-          'role': role.name,
-          'name': name,
-          'phone': phone,
-          'company_name': companyName,
-        })
-        .select()
-        .single();
+        .update(data)
+        .eq('id', _uid)
+        .select('id');
+    if (updated.isEmpty) {
+      await _db.from('profiles').insert({'id': _uid, ...data}).select('id');
+    }
+    final row = (await _myProfile())!;
     if (role == UserRole.driver && nationalId != null) {
       await _db.from('driver_details').upsert({
         'driver_id': _uid,
@@ -211,7 +242,8 @@ class SupabaseBackend extends Backend {
       params: {'p_phone': phone},
     );
     if (role == null) return null;
-    final row = await _db.from('profiles').select().eq('id', _uid).single();
+    final row = await _myProfile();
+    if (row == null) return null;
     _user = _profile(row);
     await _loadSettings();
     _listen();
@@ -333,7 +365,15 @@ class SupabaseBackend extends Backend {
     review: ReviewStatus.values.byName(r['review'] as String),
     rejectReason: r['reject_reason'] as String?,
     licensePhoto: r['license_photo'] as String?,
+    color: r['color'] as String? ?? '',
+    ownerName: r['owner_name'] as String? ?? '',
+    seats: r['seats'] as int?,
+    chassisNo: r['chassis_no'] as String? ?? '',
+    photos: _strings(r['photos']),
   );
+
+  static List<String> _strings(Object? v) =>
+      v is List ? v.cast<String>() : const [];
 
   static const _requestSelect =
       '*, customer:profiles!requests_customer_id_fkey(name)';
@@ -392,6 +432,11 @@ class SupabaseBackend extends Backend {
     required int year,
     required DateTime licenseExpires,
     Uint8List? licensePhoto,
+    String color = '',
+    String ownerName = '',
+    int? seats,
+    String chassisNo = '',
+    List<Uint8List> photos = const [],
   }) async {
     final row = await _db
         .from('vehicles')
@@ -402,6 +447,10 @@ class SupabaseBackend extends Backend {
           'plate': plate,
           'year': year,
           'license_expires': _day(licenseExpires),
+          'color': color,
+          'owner_name': ownerName,
+          'seats': seats,
+          'chassis_no': chassisNo.isEmpty ? null : chassisNo,
         })
         .select('id')
         .single();
@@ -410,7 +459,46 @@ class SupabaseBackend extends Backend {
       final path = await _uploadPhoto(id, licensePhoto);
       await _db.from('vehicles').update({'license_photo': path}).eq('id', id);
     }
+    if (photos.isNotEmpty) {
+      await setVehiclePhotos(row['id'] as String, photos);
+    }
     notifyListeners();
+  }
+
+  @override
+  Future<void> setVehiclePhotos(
+    String vehicleId,
+    List<Uint8List> photos,
+  ) async {
+    final stamp = DateTime.now().millisecondsSinceEpoch;
+    final paths = <String>[];
+    for (var i = 0; i < photos.length; i++) {
+      final path = '$_uid/$vehicleId-${i + 1}-$stamp.jpg';
+      await _db.storage
+          .from('vehicle-photos')
+          .uploadBinary(
+            path,
+            photos[i],
+            fileOptions: const FileOptions(contentType: 'image/jpeg'),
+          );
+      paths.add(path);
+    }
+    await _db.from('vehicles').update({'photos': paths}).eq('id', vehicleId);
+    notifyListeners();
+  }
+
+  final _photoCache = <String, Uint8List>{};
+
+  @override
+  Future<Uint8List?> vehiclePhoto(String path) async {
+    final hit = _photoCache[path];
+    if (hit != null) return hit;
+    try {
+      final bytes = await _db.storage.from('vehicle-photos').download(path);
+      return _photoCache[path] = bytes;
+    } catch (_) {
+      return null;
+    }
   }
 
   @override
@@ -467,10 +555,11 @@ class SupabaseBackend extends Backend {
   Future<String> driverName(String driverId) async {
     final row = await _db
         .from('profiles')
-        .select('name, phone, company_name')
+        .select('name, company_name')
         .eq('id', driverId)
         .maybeSingle();
     if (row == null) return '';
+    final phone = (await _phones([driverId]))[driverId] ?? '';
     final details = await _db
         .from('driver_details')
         .select('national_id')
@@ -478,7 +567,7 @@ class SupabaseBackend extends Backend {
         .maybeSingle();
     final company = row['company_name'] as String?;
     return [
-      '${row['name']} (${row['phone']})',
+      phone.isEmpty ? '${row['name']}' : '${row['name']} ($phone)',
       if (details != null) 'الرقم القومي: ${details['national_id']}',
       if (company != null && company.isNotEmpty) 'الشركة: $company',
     ].join('\n');
@@ -541,7 +630,7 @@ class SupabaseBackend extends Backend {
         .from('offers')
         .select(
           '*, driver:profiles!offers_driver_id_fkey(name), '
-          'vehicle:vehicles(model, year)',
+          'vehicle:vehicles(model, year, photos)',
         )
         .eq('request_id', requestId)
         .order('customer_price');
@@ -563,6 +652,7 @@ class SupabaseBackend extends Backend {
         vehicleId: r['vehicle_id'] as String? ?? '',
         vehicleModel: (r['vehicle'] as Map?)?['model'] as String? ?? '',
         vehicleYear: (r['vehicle'] as Map?)?['year'] as int? ?? 0,
+        vehiclePhotos: _strings((r['vehicle'] as Map?)?['photos']),
         driverPrice: r['driver_price'] as int,
         storedCustomerPrice: r['customer_price'] as int?,
         status: OfferStatus.values.byName(r['status'] as String),
@@ -659,6 +749,34 @@ class SupabaseBackend extends Backend {
   }
 
   @override
+  Future<void> changeOffer(
+    String requestId, {
+    String? vehicleId,
+    String? chauffeurId,
+    required String reason,
+  }) async {
+    await _db.rpc<void>(
+      'change_offer',
+      params: {
+        'p_request': requestId,
+        'p_vehicle': vehicleId,
+        'p_chauffeur': chauffeurId,
+        'p_reason': reason,
+      },
+    );
+    notifyListeners();
+  }
+
+  @override
+  Future<TripContact?> tripContact(String requestId) async {
+    final row = await _db.rpc<dynamic>(
+      'trip_contact',
+      params: {'p_request': requestId},
+    );
+    return row is Map<String, dynamic> ? TripContact.fromJson(row) : null;
+  }
+
+  @override
   Future<TripRequest?> requestById(String id) async {
     final row = await _db
         .from('requests')
@@ -704,7 +822,7 @@ class SupabaseBackend extends Backend {
 
   static const _paymentSelect =
       '*, customer:profiles!payments_customer_id_fkey(name), '
-      'driver:profiles!payments_driver_id_fkey(name, phone), '
+      'driver:profiles!payments_driver_id_fkey(name), '
       'request:requests(pickup_at, '
       'trip_tracking(started_at, ended_at), trip_points(count))';
 
@@ -806,7 +924,14 @@ class SupabaseBackend extends Backend {
         .select(_paymentSelect)
         .or('status.eq.reported,and(status.eq.confirmed,paid_out_at.is.null)')
         .order('reported_at');
-    return rows.map(_payment).toList();
+    final phones = await _phones(rows.map((r) => r['driver_id'] as String));
+    return rows.map((r) {
+      final driver = {
+        ...?(r['driver'] as Map<String, dynamic>?),
+        'phone': phones[r['driver_id']],
+      };
+      return _payment({...r, 'driver': driver});
+    }).toList();
   }
 
   @override
