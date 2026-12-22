@@ -2,7 +2,9 @@
 # Ergebnis: https://github.com/5cbw4b4w5y-hash/Sahla/releases/download/play/siyaha.aab
 # Signiert mit dem Upload-Schlüssel (Secret ANDROID_KEYSTORE_BASE64);
 # Google signiert danach mit dem eigenen App-Schlüssel (Play App Signing).
-# Ohne BUILD_NUMBER: kein Update-Hinweis auf die APK, Updates kommen über Play.
+# Ohne BUILD_NUMBER: kein Update-Hinweis auf die APK.
+# Gebaut mit Shorebird: spätere Änderungen am Dart-Code kommen als Patch in die
+# installierte Play-App (siehe android.yml), ohne neues Play-Update.
 name: Play-Store-Version bauen
 
 on:
@@ -49,13 +51,33 @@ jobs:
       - run: flutter pub get
       - run: flutter test
 
+      # Schlüssel wie in android.yml: Secret oder verschlüsselt im Repo.
+      - name: Shorebird-Schlüssel
+        env:
+          SB_SECRET: ${{ secrets.SHOREBIRD_TOKEN }}
+        run: |
+          tok="$SB_SECRET"
+          if [ -z "$tok" ]; then
+            h=$(sha256sum android/app/siyaha-test.jks | cut -d' ' -f1)
+            tok=$(openssl enc -d -aes-256-cbc -pbkdf2 -iter 200000 -pass "pass:$h" -base64 -A -in .github/secrets/shorebird_token.enc)
+          fi
+          test -n "$tok" || { echo "::error::Shorebird-Schlüssel fehlt"; exit 1; }
+          echo "::add-mask::$tok"
+          echo "SHOREBIRD_TOKEN=$tok" >> "$GITHUB_ENV"
+
+      - uses: shorebirdtech/setup-shorebird@v1
+        with:
+          cache: true
+
       - name: AAB bauen
         run: |
           CODE=$((100 + ${{ github.run_number }}))
-          flutter build appbundle --release --build-number="$CODE" \
-            --build-name="1.0.${{ github.run_number }}" $DEFINES
+          NAME="1.0.${{ github.run_number }}"
+          shorebird release android --artifact aab -- \
+            --build-number="$CODE" --build-name="$NAME" $DEFINES
           cp build/app/outputs/bundle/release/app-release.aab siyaha.aab
           echo "CODE=$CODE" >> "$GITHUB_ENV"
+          echo "NAME=$NAME" >> "$GITHUB_ENV"
 
       - name: Veröffentlichen (Release „play“)
         env:
@@ -64,5 +86,5 @@ jobs:
           gh release view play >/dev/null 2>&1 || \
             gh release create play --prerelease --title "Google Play" \
               --notes "AAB zum Hochladen in die Play Console" --target "$GITHUB_SHA"
-          echo "{\"versionCode\": $CODE, \"commit\": \"$GITHUB_SHA\"}" > play.json
+          echo "{\"versionCode\": $CODE, \"versionName\": \"$NAME\", \"commit\": \"$GITHUB_SHA\", \"shorebird\": true}" > play.json
           gh release upload play siyaha.aab play.json --clobber
