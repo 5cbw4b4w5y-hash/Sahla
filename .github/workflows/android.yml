@@ -143,6 +143,33 @@ jobs:
           echo "{\"commit\": \"$(git rev-parse HEAD)\"}" > patch.json
           GH_TOKEN=${{ github.token }} gh release upload testversion patch.json --clobber
 
+      # Dasselbe für die Version aus Google Play. Eigener Vergleichsstand,
+      # weil Play und APK zu verschiedenen Zeiten gebaut werden.
+      - name: Patch an Play-Version senden
+        if: steps.sb.outputs.enabled == 'true'
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release download play -p play.json -O play.json 2>/dev/null || echo '{}' > play.json
+          [ "$(jq -r '.shorebird // false' play.json)" = "true" ] || { echo "Play-Version ohne Shorebird"; exit 0; }
+          code=$(jq -r .versionCode play.json)
+          name=$(jq -r .versionName play.json)
+          rel=$(jq -r .commit play.json)
+          gh release download play -p play_patch.json -O play_patch.json 2>/dev/null || echo '{}' > play_patch.json
+          last=$(jq -r --argjson c "$code" 'select(.versionCode == $c) | .commit' play_patch.json)
+          [ -n "$last" ] || last="$rel"
+          if ! git diff --quiet "$rel" HEAD -- android shorebird.yaml; then
+            echo "::warning::Android-Teil geändert: neue Play-Version nötig"; exit 0
+          fi
+          if git diff --quiet "$last" HEAD -- lib assets pubspec.yaml pubspec.lock; then
+            echo "Nichts geändert"; exit 0
+          fi
+          shorebird patch android --release-version="$name+$code" -- \
+            --build-number="$code" --build-name="$name" $DEFINES
+          echo "{\"versionCode\": $code, \"commit\": \"$(git rev-parse HEAD)\"}" > play_patch.json
+          gh release upload play play_patch.json --clobber
+
       - name: Shorebird-Release bauen
         id: sbrelease
         if: steps.sb.outputs.enabled == 'true' && hashFiles('shorebird.yaml') != '' && (steps.mode.outputs.mode == 'release' || steps.patch.outcome == 'failure')
