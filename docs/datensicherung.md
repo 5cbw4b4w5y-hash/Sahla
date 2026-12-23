@@ -13,3 +13,7 @@ openssl enc -d -aes-256-cbc -pbkdf2 -iter 200000 -pass "pass:$key" \
 ```
 
 Ohne die Signaturdatei lässt sich keine Sicherung öffnen.
+
+Vor dem Einspielen in ein leeres Postgres 17 müssen die Rollen `anon`,
+`authenticated`, `service_role` und `own_profile` sowie das Schema `extensions`
+angelegt sein, siehe den Schritt „Zur Probe wiederherstellen“ im Workflow.
