@@ -6,7 +6,9 @@ name: Datenbank sichern
 # Zugang: Rolle backup_reader (darf nur lesen). Ihr Passwort und der Schlüssel
 # für die Verschlüsselung werden aus dem Secret ANDROID_KEYSTORE_BASE64
 # abgeleitet. Ist SUPABASE_DB_URL gesetzt, wird stattdessen diese Adresse benutzt.
-# Fotos im Storage sind nicht enthalten, nur ihre Einträge.
+# Fotos (Lizenzen, Fahrzeuge) liest das Konto sicherung@siyaha.invalid, auch
+# dessen Passwort ist abgeleitet. Das Repository ist öffentlich: Dateinamen und
+# Inhalte dürfen nie im Protokoll stehen.
 # Anleitung zum Öffnen: docs/datensicherung.md
 
 on:
@@ -62,6 +64,51 @@ jobs:
           rm dump.sql.gz
           echo "NAME=$name" >> "$GITHUB_ENV"
 
+          # Fotos: Liste aus der Datenbank, Dateien über die Storage-Schnittstelle
+          docker run --rm -e DB_URL -e PGPASSWORD -e PGSSLMODE -e PGCONNECT_TIMEOUT postgres:17 sh -c \
+            'psql "$DB_URL" -Atc "select coalesce(json_agg(json_build_array(bucket_id, name, (metadata->>'"'size'"')::bigint)), '"'[]'"') from storage.objects"' \
+            > fotos.json
+          FOTO_PASS=$(printf %s siyaha-backup-fotos-login | openssl dgst -sha256 -hmac "$key" -r | cut -d' ' -f1)
+          echo "::add-mask::$FOTO_PASS"
+          export FOTO_PASS
+          python3 - <<'PY'
+          import json, os, sys, urllib.request, urllib.parse
+          base = "https://cxbkxskzzoqqeaqhfkpl.supabase.co"
+          apikey = "sb_publishable_QPotPyzg2sVGbf56MYXSAA_yaKh0f_Y"
+          def call(url, headers, data=None):
+              req = urllib.request.Request(url, data, {"apikey": apikey, **headers})
+              return urllib.request.urlopen(req, timeout=60).read()
+          try:
+              step = "Anmeldung"
+              token = json.loads(call(base + "/auth/v1/token?grant_type=password",
+                  {"Content-Type": "application/json"},
+                  json.dumps({"email": "sicherung@siyaha.invalid",
+                              "password": os.environ["FOTO_PASS"]}).encode()))["access_token"]
+              print("::add-mask::" + token)
+              step = "Download"
+              items = json.load(open("fotos.json"))
+              root = os.path.realpath("fotos")
+              os.makedirs(root)
+              for bucket, name, size in items:
+                  body = call(f"{base}/storage/v1/object/authenticated/{bucket}/" + urllib.parse.quote(name),
+                              {"Authorization": "Bearer " + token})
+                  if size is not None and len(body) != size:
+                      sys.exit("::error::Ein Foto hat die falsche Größe.")
+                  path = os.path.realpath(os.path.join(root, bucket, name))
+                  if not path.startswith(root + os.sep):
+                      sys.exit("::error::Ungültiger Pfad.")
+                  os.makedirs(os.path.dirname(path), exist_ok=True)
+                  open(path, "wb").write(body)
+              print("Fotos geladen:", len(items))
+          except Exception as e:  # ohne Text, er könnte Dateinamen enthalten
+              sys.exit(f"::error::Fotos: {step} fehlgeschlagen ({type(e).__name__} {getattr(e, 'code', '')})")
+          PY
+          (cd fotos && find . -type f -print0 | sort -z | xargs -0 -r sha256sum) > fotos.sha256
+          tar -cf fotos.tar fotos fotos.sha256
+          openssl enc -aes-256-cbc -pbkdf2 -iter 200000 -salt \
+            -pass "pass:$key" -in fotos.tar -out "$name.fotos.tar.enc"
+          rm -r fotos fotos.tar fotos.json fotos.sha256
+
       - name: Zur Probe wiederherstellen
         env:
           KEYSTORE_B64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
@@ -87,11 +134,25 @@ jobs:
           echo "Profile, Fahrzeuge, Anfragen, Konten: $counts"
           read -r profiles _ _ users <<< "$counts"
           [ "$profiles" -gt 0 ] && [ "$users" -gt 0 ]
+          expected=$(docker exec probe psql -U postgres -Atc 'select count(*) from storage.objects')
           docker rm -f probe >/dev/null
 
+          mkdir probe-fotos
+          openssl enc -d -aes-256-cbc -pbkdf2 -iter 200000 -pass "pass:$key" -in "$NAME.fotos.tar.enc" \
+            | tar -x -C probe-fotos
+          [ ! -s probe-fotos/fotos.sha256 ] || (cd probe-fotos/fotos && sha256sum --status -c ../fotos.sha256)
+          found=$(find probe-fotos/fotos -type f | wc -l)
+          rm -r probe-fotos
+          echo "Fotos wiederhergestellt: $found von $expected"
+          [ "$found" -eq "$expected" ]
+
+      # auch nach einem Fehler, damit wenigstens die Datenbank gesichert ist
       - name: Ablegen (nur verschlüsselt)
+        if: ${{ !cancelled() && env.NAME != '' }}
         uses: actions/upload-artifact@v4
         with:
           name: ${{ env.NAME }}
-          path: ${{ env.NAME }}.sql.gz.enc
+          path: |
+            ${{ env.NAME }}.sql.gz.enc
+            ${{ env.NAME }}.fotos.tar.enc
           retention-days: 30
