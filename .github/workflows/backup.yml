@@ -1,10 +1,13 @@
 name: Datenbank sichern
 
-# Jede Nacht: Datenbank sichern (verschlüsselt, 30 Tage aufbewahrt) und
-# Supabase einmal ansprechen, damit das kostenlose Projekt nicht pausiert.
-# Benötigt das Secret SUPABASE_DB_URL (Session-Pooler-Adresse mit Passwort).
-# Verschlüsselt wird mit einem Schlüssel aus der Signaturdatei
-# (Secret ANDROID_KEYSTORE_BASE64), also ohne weiteres Passwort.
+# Jede Nacht: Datenbank sichern (verschlüsselt, 30 Tage aufbewahrt), die
+# Sicherung zur Probe wiederherstellen und Supabase einmal ansprechen, damit
+# das kostenlose Projekt nicht pausiert.
+# Zugang: Rolle backup_reader (darf nur lesen). Ihr Passwort und der Schlüssel
+# für die Verschlüsselung werden aus dem Secret ANDROID_KEYSTORE_BASE64
+# abgeleitet. Ist SUPABASE_DB_URL gesetzt, wird stattdessen diese Adresse benutzt.
+# Fotos im Storage sind nicht enthalten, nur ihre Einträge.
+# Anleitung zum Öffnen: docs/datensicherung.md
 
 on:
   schedule:
@@ -14,9 +17,14 @@ on:
 permissions:
   contents: read
 
+defaults:
+  run:
+    shell: bash   # mit pipefail, damit ein Abbruch von pg_dump auffällt
+
 jobs:
   backup:
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     steps:
       - name: Supabase wach halten
         run: |
@@ -30,23 +38,58 @@ jobs:
           DB_URL: ${{ secrets.SUPABASE_DB_URL }}
           KEYSTORE_B64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
         run: |
-          if [ -z "$DB_URL" ] || [ -z "$KEYSTORE_B64" ]; then
-            echo "::warning::SUPABASE_DB_URL fehlt, nur der Ping lief."
-            exit 0
-          fi
           key=$(echo "$KEYSTORE_B64" | base64 -d | sha256sum | cut -d' ' -f1)
+          echo "::add-mask::$key"
+          export PGSSLMODE=require PGCONNECT_TIMEOUT=20
+          if [ -z "$DB_URL" ]; then
+            PGPASSWORD=$(printf %s siyaha-backup-db-login | openssl dgst -sha256 -hmac "$key" -r | cut -d' ' -f1)
+            echo "::add-mask::$PGPASSWORD"
+            export PGPASSWORD
+            for host in aws-0 aws-1; do
+              url="postgresql://backup_reader.cxbkxskzzoqqeaqhfkpl@$host-eu-west-2.pooler.supabase.com:5432/postgres"
+              if docker run --rm -e PGPASSWORD -e PGSSLMODE -e PGCONNECT_TIMEOUT postgres:17 \
+                  psql "$url" -Atc 'select 1' >/dev/null; then DB_URL=$url; break; fi
+            done
+            [ -n "$DB_URL" ] || { echo "::error::Keine Verbindung zur Datenbank."; exit 1; }
+          fi
+          export DB_URL
           name="siyaha-$(date -u +%Y-%m-%d)"
-          docker run --rm -e DB_URL postgres:18 sh -c \
+          docker run --rm -e DB_URL -e PGPASSWORD -e PGSSLMODE -e PGCONNECT_TIMEOUT postgres:17 sh -c \
             'pg_dump "$DB_URL" --no-owner --no-privileges -n public -n auth -n storage' \
             | gzip > dump.sql.gz
-          test "$(stat -c %s dump.sql.gz)" -gt 1000
           openssl enc -aes-256-cbc -pbkdf2 -iter 200000 -salt \
             -pass "pass:$key" -in dump.sql.gz -out "$name.sql.gz.enc"
           rm dump.sql.gz
           echo "NAME=$name" >> "$GITHUB_ENV"
 
+      - name: Zur Probe wiederherstellen
+        env:
+          KEYSTORE_B64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+        run: |
+          key=$(echo "$KEYSTORE_B64" | base64 -d | sha256sum | cut -d' ' -f1)
+          echo "::add-mask::$key"
+          docker run -d --name probe -e POSTGRES_HOST_AUTH_METHOD=trust postgres:17 >/dev/null
+          for i in $(seq 30); do docker exec probe pg_isready -h localhost -q && break; sleep 1; done
+          docker exec -i probe psql -U postgres -q -v ON_ERROR_STOP=1 <<'SQL'
+          create role anon; create role authenticated; create role service_role; create role own_profile;
+          create schema extensions;
+          create extension pgcrypto schema extensions;
+          create extension "uuid-ossp" schema extensions;
+          drop schema public;
+          SQL
+          openssl enc -d -aes-256-cbc -pbkdf2 -iter 200000 -pass "pass:$key" -in "$NAME.sql.gz.enc" \
+            | gunzip | docker exec -i probe psql -U postgres -q >/dev/null 2>restore.log
+          # Fehlertexte können Daten enthalten, deshalb nur Anzahl und unkritische Texte zeigen
+          echo "Meldungen beim Wiederherstellen: $(grep -c ERROR restore.log || true)"
+          grep -E 'ERROR: .*(does not exist|already exists|must be)' restore.log | cut -c1-200 || true
+          q='select (select count(*) from public.profiles), (select count(*) from public.vehicles), (select count(*) from public.requests), (select count(*) from auth.users)'
+          counts=$(docker exec probe psql -U postgres -At -F' ' -v ON_ERROR_STOP=1 -c "$q")
+          echo "Profile, Fahrzeuge, Anfragen, Konten: $counts"
+          read -r profiles _ _ users <<< "$counts"
+          [ "$profiles" -gt 0 ] && [ "$users" -gt 0 ]
+          docker rm -f probe >/dev/null
+
       - name: Ablegen (nur verschlüsselt)
-        if: env.NAME != ''
         uses: actions/upload-artifact@v4
         with:
           name: ${{ env.NAME }}
