@@ -6,6 +6,8 @@
 -- alle Spalten, aber nur die eigene Zeile (Verwaltung: alle). Alle anderen
 -- Wege bleiben, wie sie sind: fremde Telefonnummern sind weiter gesperrt.
 --
+-- Seit 23.12. gilt das auch für /payments (20261223073000_old_app_payments.sql).
+--
 -- Rückgängig, wenn niemand mehr die alte Version nutzt:
 --   alter role authenticator reset pgrst.db_pre_request;
 --   notify pgrst, 'reload config';
