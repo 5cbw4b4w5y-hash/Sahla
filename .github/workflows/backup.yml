@@ -79,8 +79,9 @@ jobs:
           SQL
           openssl enc -d -aes-256-cbc -pbkdf2 -iter 200000 -pass "pass:$key" -in "$NAME.sql.gz.enc" \
             | gunzip | docker exec -i probe psql -U postgres -q >/dev/null 2>restore.log
-          # Fehlertexte können Daten enthalten, deshalb nur die Anzahl zeigen
+          # Fehlertexte können Daten enthalten, deshalb nur Anzahl und unkritische Texte zeigen
           echo "Meldungen beim Wiederherstellen: $(grep -c ERROR restore.log || true)"
+          grep -E 'ERROR: .*(does not exist|already exists|must be)' restore.log | cut -c1-200 || true
           q='select (select count(*) from public.profiles), (select count(*) from public.vehicles), (select count(*) from public.requests), (select count(*) from auth.users)'
           counts=$(docker exec probe psql -U postgres -At -F' ' -v ON_ERROR_STOP=1 -c "$q")
           echo "Profile, Fahrzeuge, Anfragen, Konten: $counts"
