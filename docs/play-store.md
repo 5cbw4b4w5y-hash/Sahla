@@ -1,8 +1,8 @@
 # Play Store: Stand der Vorbereitung
 
 - Push-Benachrichtigungen: Datenbank und Edge Function `push` laufen (27.12.2026).
-  Fehlt: Firebase-Werte in `lib/services/push.dart` und Dienstkonto im Vault
-  (`fcm_service_account`).
+  Firebase im Cloud-Projekt siyaha-play, Dienstkonto `push-sender` im Vault
+  (`fcm_service_account`). Zustellung auf einem echten Handy noch prüfen.
 - Bestätigungscode per WhatsApp: App, Datenbank und Edge Function `otp` fertig,
   `settings.require_code` noch aus. Fehlt: Meta-Zugang im Vault
   (`whatsapp_config`), Edge Function deployen (verify_jwt aus), Vorlage `siyaha_code`.
