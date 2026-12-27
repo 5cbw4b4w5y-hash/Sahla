@@ -1,0 +1,28 @@
+// Nur für die Builds auf GitHub: Googles Spiegel von Maven Central zuerst
+// fragen. Maven Central weist GitHub-Maschinen manchmal mit 429 ab.
+// Fehlt dort etwas, gelten die normalen Quellen.
+def mirror = 'https://maven-central.storage-download.googleapis.com/maven2/'
+
+beforeSettings { settings ->
+    settings.pluginManagement.repositories {
+        maven { url = mirror }
+        gradlePluginPortal()
+    }
+}
+
+settingsEvaluated { settings ->
+    def drm = settings.dependencyResolutionManagement
+    if (drm.repositoriesMode.get() == RepositoriesMode.PREFER_PROJECT) {
+        settings.gradle.allprojects {
+            repositories { maven { url = mirror } }
+        }
+    } else {
+        // Quellen stehen in settings.gradle: Spiegel davor einfügen.
+        def repo = drm.repositories.maven { url = mirror }
+        drm.repositories.remove(repo)
+        drm.repositories.addFirst(repo)
+    }
+    settings.gradle.allprojects {
+        buildscript.repositories { maven { url = mirror } }
+    }
+}

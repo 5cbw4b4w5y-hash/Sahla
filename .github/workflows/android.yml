@@ -29,6 +29,13 @@ jobs:
         with:
           distribution: temurin
           java-version: "21"
+          cache: gradle
+
+      # Maven Central weist GitHub-Maschinen manchmal ab (429).
+      - name: Spiegel für Maven Central
+        run: |
+          mkdir -p ~/.gradle/init.d
+          cp .github/gradle/mirror.init.gradle ~/.gradle/init.d/
 
       - uses: subosito/flutter-action@v2
         with:
