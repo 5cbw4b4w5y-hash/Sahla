@@ -307,11 +307,7 @@ class SupabaseBackend extends Backend {
   @override
   Future<void> registerPushToken(String token) async {
     if (_db.auth.currentUser == null) return;
-    await _db.from('push_tokens').upsert({
-      'token': token,
-      'user_id': _uid,
-      'updated_at': DateTime.now().toUtc().toIso8601String(),
-    });
+    await _db.rpc<void>('register_push_token', params: {'p_token': token});
   }
 
   @override
