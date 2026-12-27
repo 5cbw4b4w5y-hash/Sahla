@@ -54,14 +54,25 @@ Deno.serve(async (req) => {
   const { id } = await req.json().catch(() => ({}));
   if (typeof id !== "string") return new Response("bad", { status: 400 });
 
-  const { data: q } = await db.from("push_queue").select("*")
-    .eq("id", id).is("sent_at", null).maybeSingle();
+  // Nur frische Einträge: alte Hinweise nie nachträglich verschicken.
+  // Markieren und Lesen in einem Schritt, damit nichts doppelt ankommt.
+  const { data: q, error } = await db.from("push_queue")
+    .update({ sent_at: new Date().toISOString() })
+    .eq("id", id).is("sent_at", null)
+    .gt("created_at", new Date(Date.now() - 10 * 60_000).toISOString())
+    .select().maybeSingle();
+  if (error) {
+    console.error("push_queue", error.message);
+    return new Response("db", { status: 500 });
+  }
   if (!q) return new Response("none");
-  await db.from("push_queue").update({ sent_at: new Date().toISOString() })
-    .eq("id", id);
 
-  const { data: tokens } = await db.from("push_tokens").select("token")
-    .in("user_id", q.user_ids);
+  const { data: tokens, error: tokenError } = await db.from("push_tokens")
+    .select("token").in("user_id", q.user_ids);
+  if (tokenError) {
+    console.error("push_tokens", tokenError.message);
+    return new Response("db", { status: 500 });
+  }
   if (!tokens?.length) return new Response("no devices");
 
   const { data: raw } = await db.rpc("fcm_service_account");
@@ -89,9 +100,14 @@ Deno.serve(async (req) => {
       },
     );
     if (r.ok) sent++;
-    else if (r.status === 404 || r.status === 400) {
-      // Gerät abgemeldet oder App gelöscht.
-      await db.from("push_tokens").delete().eq("token", device);
+    else {
+      const detail = await r.text();
+      if (r.status === 404 && detail.includes("UNREGISTERED")) {
+        // Gerät abgemeldet oder App gelöscht.
+        await db.from("push_tokens").delete().eq("token", device);
+      } else {
+        console.error("fcm", r.status, detail);
+      }
     }
   }
   return new Response(`sent ${sent}`);

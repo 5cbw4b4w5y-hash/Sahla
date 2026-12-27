@@ -1,8 +1,8 @@
 # Play Store: Stand der Vorbereitung
 
-- Push-Benachrichtigungen: App, Datenbank und Edge Function `push` fertig.
-  Fehlt: Firebase-Werte in `lib/services/push.dart`, Dienstkonto im Vault
-  (`fcm_service_account`), Edge Function deployen (verify_jwt aus).
+- Push-Benachrichtigungen: Datenbank und Edge Function `push` laufen (27.12.2026).
+  Fehlt: Firebase-Werte in `lib/services/push.dart` und Dienstkonto im Vault
+  (`fcm_service_account`).
 - Bestätigungscode per WhatsApp: App, Datenbank und Edge Function `otp` fertig,
   `settings.require_code` noch aus. Fehlt: Meta-Zugang im Vault
   (`whatsapp_config`), Edge Function deployen (verify_jwt aus), Vorlage `siyaha_code`.

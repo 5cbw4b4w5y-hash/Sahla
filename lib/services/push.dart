@@ -47,15 +47,26 @@ class Push {
       final messaging = FirebaseMessaging.instance;
       await messaging.requestPermission();
       await _refresh?.cancel();
-      _refresh = messaging.onRegistered.listen((t) {
-        _token = t;
-        backend.registerPushToken(t);
-      });
-      await messaging.register();
+      // register() bräuchte einen Schalter im AndroidManifest, der in den
+      // ausgelieferten Versionen (bis 104) fehlt. getToken geht ohne.
+      // ignore: deprecated_member_use
+      _refresh = messaging.onTokenRefresh.listen(
+        (t) => _save(backend, t).catchError(
+          (Object e) => debugPrint('Push-Token nicht gespeichert: $e'),
+        ),
+      );
+      // ignore: deprecated_member_use
+      final token = await messaging.getToken();
+      if (token != null) await _save(backend, token);
     } catch (e) {
       _userId = null;
       debugPrint('Push nicht verfügbar: $e');
     }
+  }
+
+  static Future<void> _save(Backend backend, String token) async {
+    _token = token;
+    await backend.registerPushToken(token);
   }
 
   /// Vor dem Abmelden: dieses Gerät bekommt keine Nachrichten mehr.
