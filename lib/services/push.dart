@@ -6,12 +6,12 @@ import 'package:flutter/foundation.dart';
 
 import '../backend/backend.dart';
 
-/// Werte aus google-services.json (Firebase-Projekt „siyaha“).
+/// Werte aus google-services.json (Firebase im Cloud-Projekt siyaha-play).
 /// Nicht geheim, sie stehen in jeder App. Leer: Push ist aus.
-const _apiKey = '';
-const _appId = '';
-const _senderId = '';
-const _projectId = '';
+const _apiKey = 'AIzaSyCyaNJxNxr20xso7zO4ccRJ673vP0XgYBU';
+const _appId = '1:847352318174:android:e0bb32eb7f09a4a991da4f';
+const _senderId = '847352318174';
+const _projectId = 'vernal-tiger-518522-v4';
 
 /// Push-Benachrichtigungen über Firebase Cloud Messaging.
 /// Ist die App offen, zeigt sie Hinweise schon selbst (Realtime),
